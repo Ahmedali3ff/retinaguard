@@ -1,0 +1,5 @@
+case,image,true_grade,pred_grade,p_referable,figure
+true_positive,007-6552-400.jpg,4,4,0.9997076392173767,results/figures/gradcam_true_positive_007-6552-400.png
+true_negative,20170429201922729.jpg,0,0,0.05201910436153412,results/figures/gradcam_true_negative_20170429201922729.png
+false_negative,20170608194346914.jpg,2,0,0.08021511882543564,results/figures/gradcam_false_negative_20170608194346914.png
+false_positive,007-1993-100.jpg,0,4,0.9649502038955688,results/figures/gradcam_false_positive_007-1993-100.png
