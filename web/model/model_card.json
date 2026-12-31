@@ -1,0 +1,59 @@
+{
+  "input": {
+    "name": "image",
+    "shape": [
+      1,
+      3,
+      224,
+      224
+    ],
+    "normalisation": {
+      "mean": [
+        0.485,
+        0.456,
+        0.406
+      ],
+      "std": [
+        0.229,
+        0.224,
+        0.225
+      ]
+    }
+  },
+  "outputs": [
+    "fmap (1,576,7,7)",
+    "logits (1,5)"
+  ],
+  "classes": [
+    "No DR",
+    "Mild",
+    "Moderate",
+    "Severe",
+    "Proliferative"
+  ],
+  "referable_from_grade": 2,
+  "temperature": 0.6626506024096386,
+  "referral_threshold": 0.29500000000000004,
+  "sizes_mb": {
+    "fp32_single_file": 3.73
+  },
+  "cpu_latency_ms_1thread_median": 1.5,
+  "int8_note": "static int8 quantisation degraded test AUC from 0.920 to 0.611; shipped model is fp32",
+  "cpu_latency_ms_1thread_p90": 1.5,
+  "serving": "fp32",
+  "file": "retinaguard.onnx",
+  "metrics": {
+    "test_auc": 0.9204,
+    "test_sensitivity": 0.8057,
+    "test_specificity": 0.8733,
+    "test_accuracy": 0.746,
+    "test_qwk": 0.7718,
+    "test_n": 1878,
+    "valid_auc": 0.9232,
+    "idrid_auc": 0.8518,
+    "idrid_n": 103,
+    "idrid_sensitivity": 0.9062,
+    "idrid_specificity": 0.3846
+  },
+  "data_note": "DDR (OIA-DDR), 12,522 gradable retinal photographs, CC BY-NC-SA 4.0. Split stratified on capture source and grade with a fixed seed: 8,765 train / 1,879 validation / 1,878 test. External check on IDRiD (CC BY 4.0), 103 images, nothing fitted on it."
+}

@@ -1,0 +1,138 @@
+{
+  "n": 1878,
+  "curve": [
+    {
+      "threshold": 0.05,
+      "sensitivity": 0.9893,
+      "specificity": 0.3162,
+      "referred_fraction": 0.8211,
+      "accuracy": 0.6187
+    },
+    {
+      "threshold": 0.1,
+      "sensitivity": 0.9692,
+      "specificity": 0.499,
+      "referred_fraction": 0.7114,
+      "accuracy": 0.7103
+    },
+    {
+      "threshold": 0.15,
+      "sensitivity": 0.9502,
+      "specificity": 0.6064,
+      "referred_fraction": 0.6438,
+      "accuracy": 0.7609
+    },
+    {
+      "threshold": 0.2,
+      "sensitivity": 0.9396,
+      "specificity": 0.6818,
+      "referred_fraction": 0.5974,
+      "accuracy": 0.7977
+    },
+    {
+      "threshold": 0.25,
+      "sensitivity": 0.9182,
+      "specificity": 0.736,
+      "referred_fraction": 0.558,
+      "accuracy": 0.8179
+    },
+    {
+      "threshold": 0.3,
+      "sensitivity": 0.891,
+      "specificity": 0.7689,
+      "referred_fraction": 0.5277,
+      "accuracy": 0.8237
+    },
+    {
+      "threshold": 0.35,
+      "sensitivity": 0.8697,
+      "specificity": 0.8008,
+      "referred_fraction": 0.5005,
+      "accuracy": 0.8317
+    },
+    {
+      "threshold": 0.4,
+      "sensitivity": 0.8436,
+      "specificity": 0.8317,
+      "referred_fraction": 0.4718,
+      "accuracy": 0.8371
+    },
+    {
+      "threshold": 0.45,
+      "sensitivity": 0.8235,
+      "specificity": 0.8569,
+      "referred_fraction": 0.4489,
+      "accuracy": 0.8419
+    },
+    {
+      "threshold": 0.5,
+      "sensitivity": 0.8057,
+      "specificity": 0.8733,
+      "referred_fraction": 0.4318,
+      "accuracy": 0.8429
+    },
+    {
+      "threshold": 0.55,
+      "sensitivity": 0.7749,
+      "specificity": 0.8888,
+      "referred_fraction": 0.4095,
+      "accuracy": 0.8376
+    },
+    {
+      "threshold": 0.6,
+      "sensitivity": 0.7547,
+      "specificity": 0.9033,
+      "referred_fraction": 0.3924,
+      "accuracy": 0.8365
+    },
+    {
+      "threshold": 0.65,
+      "sensitivity": 0.7334,
+      "specificity": 0.9168,
+      "referred_fraction": 0.3754,
+      "accuracy": 0.8344
+    },
+    {
+      "threshold": 0.7,
+      "sensitivity": 0.7097,
+      "specificity": 0.9294,
+      "referred_fraction": 0.3578,
+      "accuracy": 0.8307
+    },
+    {
+      "threshold": 0.75,
+      "sensitivity": 0.6848,
+      "specificity": 0.9458,
+      "referred_fraction": 0.3376,
+      "accuracy": 0.8285
+    },
+    {
+      "threshold": 0.8,
+      "sensitivity": 0.6481,
+      "specificity": 0.9545,
+      "referred_fraction": 0.3163,
+      "accuracy": 0.8168
+    },
+    {
+      "threshold": 0.85,
+      "sensitivity": 0.6078,
+      "specificity": 0.9642,
+      "referred_fraction": 0.2929,
+      "accuracy": 0.804
+    },
+    {
+      "threshold": 0.9,
+      "sensitivity": 0.5486,
+      "specificity": 0.971,
+      "referred_fraction": 0.2625,
+      "accuracy": 0.7812
+    },
+    {
+      "threshold": 0.95,
+      "sensitivity": 0.4514,
+      "specificity": 0.9826,
+      "referred_fraction": 0.2125,
+      "accuracy": 0.7439
+    }
+  ]
+}

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RetinaGuard — diabetic retinopathy screening in the browser</title>
+<meta name="description" content="A 3.7 MB convolutional network that grades diabetic retinopathy from a retinal photograph and shows what it looked at. Runs entirely on your device.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="grain"></div>
+
+<header class="topbar">
+  <div class="wrap">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true" class="mark">
+        <circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <circle cx="20" cy="20" r="10" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/>
+        <circle cx="20" cy="20" r="4.2" fill="currentColor" opacity=".9"/>
+        <path d="M2 20h6M32 20h6" stroke="currentColor" stroke-width="1.2" opacity=".5"/>
+      </svg>
+      <div>
+        <span class="wordmark">RetinaGuard</span>
+        <span class="wordsub">retinal screening, on device</span>
+      </div>
+    </div>
+    <div class="pills">
+      <span class="pill" id="modelPill"><i class="dot"></i><span id="modelStatus">loading model</span></span>
+      <span class="pill ghost">no upload · no server</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <h1>Read a retinal photograph for signs of diabetic retinopathy, and see where the model looked.</h1>
+    <p class="lede">
+      A MobileNetV3-Small network fine-tuned on 8,765 retinal images. Everything below runs in this
+      browser tab: no image leaves the device, no GPU, no server.
+    </p>
+  </section>
+
+  <section class="grid">
+
+    <div class="card input-card">
+      <div class="card-head">
+        <h2>1 · Photograph</h2>
+        <span class="hint">drag a file, paste, or pick a sample</span>
+      </div>
+
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Choose a retinal photograph">
+        <input type="file" id="fileInput" accept="image/*" hidden>
+        <div class="dz-inner">
+          <svg viewBox="0 0 24 24" class="dz-icon" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 16.5V19a1 1 0 001 1h14a1 1 0 001-1v-2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <p><strong>Drop a fundus image</strong><br><span class="muted">JPEG or PNG, any size</span></p>
+        </div>
+        <canvas id="sourceCanvas" hidden></canvas>
+      </div>
+
+      <div class="samples">
+        <span class="muted small">Samples from the held-out test set</span>
+        <div id="sampleStrip" class="sample-strip"></div>
+      </div>
+
+      <div class="controls">
+        <label class="row">
+          <span class="ctl-label">Referral threshold</span>
+          <input type="range" id="threshold" min="0.05" max="0.95" step="0.05" value="0.30">
+          <output id="thresholdOut">0.30</output>
+        </label>
+        <p class="small muted" id="thresholdNote">Operating point chosen for 90% sensitivity on validation data.</p>
+      </div>
+    </div>
+
+    <div class="card result-card">
+      <div class="card-head">
+        <h2>2 · Reading</h2>
+        <span class="hint" id="timing"></span>
+      </div>
+
+      <div id="emptyState" class="empty">
+        <p>No image yet. Pick a sample to see a reading, the confidence behind it, and the heat map.</p>
+      </div>
+
+      <div id="result" class="result" hidden>
+        <div class="verdict" id="verdict">
+          <div class="verdict-main">
+            <span class="verdict-label" id="verdictLabel">—</span>
+            <span class="verdict-sub" id="verdictSub">—</span>
+          </div>
+          <div class="gauge" aria-hidden="true">
+            <svg viewBox="0 0 120 68">
+              <path d="M8 62a52 52 0 01104 0" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="8" stroke-linecap="round"/>
+              <path id="gaugeArc" d="M8 62a52 52 0 01104 0" fill="none" stroke="var(--accent)" stroke-width="8"
+                    stroke-linecap="round" stroke-dasharray="163" stroke-dashoffset="163"/>
+            </svg>
+            <span class="gauge-num" id="gaugeNum">—</span>
+          </div>
+        </div>
+
+        <div class="bars" id="gradeBars"></div>
+
+        <div class="explain">
+          <div class="explain-head">
+            <h3>3 · What it looked at</h3>
+            <div class="seg" role="group" aria-label="Heat map display">
+              <button data-view="image" class="on">Photo</button>
+              <button data-view="blend">Overlay</button>
+              <button data-view="heat">Heat map</button>
+            </div>
+          </div>
+          <div class="viewer">
+            <canvas id="viewCanvas" width="320" height="320"></canvas>
+            <div class="viewer-tag" id="viewTag">Grad-CAM over the last convolutional layer</div>
+          </div>
+          <p class="small muted" id="camNote">
+            Warmer colour means the model's referable score depended more on that region.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="strip" id="metricsStrip"></section>
+
+  <section class="card about">
+    <h2>How it was measured</h2>
+    <div class="about-grid">
+      <div>
+        <h3>Data</h3>
+        <p id="dataText">Loading…</p>
+      </div>
+      <div>
+        <h3>Limits</h3>
+        <p>
+          This is a school science-fair prototype, not a medical device. It was trained on one public
+          dataset from four hospitals in one country, it has never seen a real patient, and it cannot
+          detect other eye diseases. A high score means "worth a clinician's look", never a diagnosis.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>RetinaGuard · built with PyTorch, exported to ONNX, running on onnxruntime-web</span>
+    <span id="footStats"></span>
+  </footer>
+</main>
+
+<script src="vendor/ort.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

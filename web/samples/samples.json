@@ -1,0 +1,26 @@
+[
+  {
+    "file": "proliferative.jpg",
+    "label": "proliferative",
+    "true_grade": 4,
+    "model_p_referable": 1.0
+  },
+  {
+    "file": "moderate.jpg",
+    "label": "moderate",
+    "true_grade": 2,
+    "model_p_referable": 0.9993
+  },
+  {
+    "file": "mild.jpg",
+    "label": "mild",
+    "true_grade": 1,
+    "model_p_referable": 0.0274
+  },
+  {
+    "file": "no_dr.jpg",
+    "label": "no_dr",
+    "true_grade": 0,
+    "model_p_referable": 0.00833
+  }
+]
