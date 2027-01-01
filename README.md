@@ -183,6 +183,38 @@ while the fitted threshold does. Paraguay publishes seven stages, collapsed here
 binary question (moderate NPDR or worse is referable, exactly as DDR's grade 2 is). Neither
 cohort was used to train, tune, calibrate or choose anything.
 
+**Do public datasets leak photographs across their splits?** (`src/benchmark_audit.py`, `results/benchmark_audit.json`)
+
+The split audit above found DDR's published split leaking capture source. The other half of
+that question is whether a split leaks the same *photograph*. This measures it with a
+256-bit perceptual hash of the retinal disc crop, compared pairwise.
+
+The detector is calibrated before it is trusted: on FDR26, which publishes its own duplicate
+flags, the band is set to the widest Hamming distance that still holds 90% precision against
+the curators' 160 flagged pairs. At 8 bits it finds 173 pairs, catches all 160 the curators
+flagged, and is 92.5% precise.
+
+| dataset | images | band | pairs | images with a near duplicate | same patient | across patients |
+|---|---|---|---|---|---|---|
+| FDR26 | 2,999 | 8 (calibrated) | 173 | 11.1% | 81 | 92 |
+| Paraguay | 1,437 | 2 (uncalibrated, lower bound) | 77 | 9.5% | — | — |
+
+Two results worth having. On FDR26, 92 pairs the curators did not flag as the same
+photograph link images carrying **different patient identifiers**, which is either a
+metadata error or two photographs of one eye filed under two patients; either way a
+patient-level split cannot see it. On Paraguay, which publishes no patient numbers at all,
+9.5% of images have a near duplicate inside the set: that is the measured size of the
+leakage risk behind the image-level-split caveat in the recalibration section, and it is the
+reason the 0.960 AUC there is reported as possibly optimistic rather than as a result.
+
+The band on Paraguay is the strictest value rather than a calibrated one, because the
+dataset publishes no duplicate flags to calibrate against, so 9.5% is a floor.
+
+This audit is partial and says so. DDR's own duplicates need its image archive, which is
+not on this machine; IDRiD is 81 + 103 images and carries no split worth auditing; APTOS,
+EyePACS and Messidor-2 are behind accounts or requests. The script takes any folder of
+parquet parts, so adding a dataset is one flag, not a rewrite.
+
 **How many local photographs does a clinic need?** (`src/calibration_kit.py`, `results/calibration_kit.json`)
 
 Recalibration works, but a clinic will not label 1,400 eyes. This fits the 90%-sensitivity
@@ -462,6 +494,12 @@ python src/evaluate_external.py          # results/idrid_external_metrics.json
 python src/gradcam.py                    # results/gradcam_cases.csv + figures
 python src/export_onnx.py                # web/model/retinaguard.onnx + model card
 python src/export_camera_profiles.py     # web/model/camera_profiles.json, from the committed results
+```
+
+**Recheck the duplicate audit.** Needs the image archives; the hash is deterministic:
+
+```bash
+python src/benchmark_audit.py --dataset fdr26:/path/fdr26 --dataset paraguay:/path/paraguay
 ```
 
 **Recheck the calibration curve.** Committed predictions only, a few seconds:

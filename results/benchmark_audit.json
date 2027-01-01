@@ -1,0 +1,56 @@
+{
+  "method": "256-bit dHash of the disc crop, band calibrated against the release's own duplicate flags where it publishes them",
+  "datasets": {
+    "fdr26": {
+      "n": 2999,
+      "band": 8,
+      "pairs": 173,
+      "share_of_images_with_a_near_duplicate": 0.1114,
+      "pairs_same_patient": 81,
+      "pairs_across_patients": 92,
+      "patient_ids_published": true,
+      "calibration": {
+        "0": {
+          "pairs_found": 166,
+          "release_pairs_caught": 160,
+          "release_pairs_total": 160,
+          "precision": 0.964
+        },
+        "4": {
+          "pairs_found": 169,
+          "release_pairs_caught": 160,
+          "release_pairs_total": 160,
+          "precision": 0.947
+        },
+        "8": {
+          "pairs_found": 173,
+          "release_pairs_caught": 160,
+          "release_pairs_total": 160,
+          "precision": 0.925
+        },
+        "12": {
+          "pairs_found": 209,
+          "release_pairs_caught": 160,
+          "release_pairs_total": 160,
+          "precision": 0.766
+        },
+        "16": {
+          "pairs_found": 454,
+          "release_pairs_caught": 160,
+          "release_pairs_total": 160,
+          "precision": 0.352
+        }
+      },
+      "release_flags_duplicates": 160
+    },
+    "paraguay": {
+      "n": 1437,
+      "band": 2,
+      "pairs": 77,
+      "share_of_images_with_a_near_duplicate": 0.0953,
+      "pairs_same_patient": 0,
+      "pairs_across_patients": 77,
+      "patient_ids_published": false
+    }
+  }
+}
