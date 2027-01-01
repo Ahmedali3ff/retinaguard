@@ -190,6 +190,39 @@
     </article>
   </section>
 
+  <section class="panel panel-calib">
+    <div class="panel-head">
+      <span class="step">04</span>
+      <h2 data-i18n="calibTitle">Calibrate on this clinic's photographs</h2>
+      <span class="hint" data-i18n="calibHint">30 to 200 local images</span>
+    </div>
+    <p class="lede small" data-i18n="calibLede">
+      The shipped threshold was chosen on a Chinese cohort. A clinic on another camera needs
+      its own. Drop 30 to 200 photographs from this camera, with a CSV of labels if you have
+      one, and this refits the threshold here in the tab. It fits on half and scores the other
+      half, so the numbers below are on photographs the threshold was not fitted to.
+    </p>
+    <div class="calib-inputs">
+      <label class="calib-drop">
+        <input type="file" id="calibImages" accept="image/*" multiple hidden>
+        <span class="calib-count mono" id="calibCount">0</span>
+        <span data-i18n="calibPick">photographs</span>
+      </label>
+      <label class="calib-drop">
+        <input type="file" id="calibLabels" accept=".csv,text/csv" hidden>
+        <span class="calib-count mono" id="labelCount">—</span>
+        <span data-i18n="calibLabels">labels CSV</span>
+      </label>
+      <label class="calib-prev">
+        <span data-i18n="calibPrev">Local prevalence</span>
+        <input type="number" id="calibPrevalence" min="1" max="99" step="1" value="30" class="mono">
+      </label>
+      <button class="ghost-btn" id="calibRun" type="button" data-i18n="calibRun">Fit threshold</button>
+    </div>
+    <p class="note" id="calibNote" data-i18n="calibNote">No photographs yet. Labels CSV columns: image, referable (1/0) or image, grade.</p>
+    <div id="calibResult" class="calib-result" hidden></div>
+  </section>
+
   <section class="strip" id="metricsStrip"></section>
 
   <section class="about">

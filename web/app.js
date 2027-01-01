@@ -57,6 +57,21 @@
       batchBusy: (i, n) => `reading ${i} of ${n}…`,
       reportRow: 'report',
       qualityShort: 'quality',
+      calibTitle: "Calibrate on this clinic's photographs",
+      calibHint: '30 to 200 local images',
+      calibLede: 'The shipped threshold was chosen on a Chinese cohort. A clinic on another camera needs its own. Drop 30 to 200 photographs from this camera, with a CSV of labels if you have one, and this refits the threshold here in the tab. It fits on half and scores the other half, so the numbers below are on photographs the threshold was not fitted to.',
+      calibPick: 'photographs', calibLabels: 'labels CSV', calibPrev: 'Local prevalence',
+      calibRun: 'Fit threshold',
+      calibNote: 'No photographs yet. Labels CSV columns: image, referable (1/0) or image, grade.',
+      calibFitting: (i, n) => `reading ${i} of ${n}…`,
+      calibNeedMore: 'Add at least 30 photographs: below that the fitted threshold is a lottery, which is what the study found.',
+      calibNoLabels: (n) => `${n} photographs, no labels. Fitting label-free: the threshold that refers this many eyes, the share the training cohort referred.`,
+      calibLabelled: (n) => `${n} labelled photographs, fitted on half and scored on the other half.`,
+      calibThr: 'Fitted threshold', calibSens: 'Sensitivity', calibSpec: 'Specificity',
+      calibPPV: 'PPV at this prevalence', calibNPV: 'NPV at this prevalence',
+      calibShipped: (t, s, sp) => `The shipped 0.295 gives ${s}% sensitivity and ${sp}% specificity on these photographs.`,
+      calibCi: '95% bootstrap interval',
+      calibMissed: 'Referable eyes missed per 1,000',
     },
     ar: {
       tagline: 'فحص الشبكية على جهازك', nocloud: 'بدون رفع · بدون سيرفر',
@@ -103,6 +118,21 @@
       batchBusy: (i, n) => `بيقرا ${i} من ${n}…`,
       reportRow: 'تقرير',
       qualityShort: 'الجودة',
+      calibTitle: 'اضبط الحد على صور العيادة دي',
+      calibHint: 'من ٣٠ لـ ٢٠٠ صورة محلية',
+      calibLede: 'الحد الحالي اتحدّد على مجموعة صينية. أي عيادة بكاميرا تانية محتاجة حد بتاعها. حمّل من ٣٠ لـ ٢٠٠ صورة من الكاميرا دي، ومعاهم ملف CSV بالتصنيفات لو موجود، والحد هيتظبط هنا جوه التاب. بيظبط على نص الصور وبيقيس على النص التاني، فالنتايج اللي تحت على صور الحد مااتظبطش عليها.',
+      calibPick: 'صورة', calibLabels: 'ملف التصنيفات', calibPrev: 'نسبة المرض محليًا',
+      calibRun: 'اضبط الحد',
+      calibNote: 'مفيش صور لسه. ملف التصنيفات لازم يكون فيه: image, referable (1/0) أو image, grade.',
+      calibFitting: (i, n) => `بيقرا ${i} من ${n}…`,
+      calibNeedMore: 'ضيف ٣٠ صورة على الأقل: أقل من كده الحد الناتج بيبقى ضربة حظ، وده اللي الدراسة لقيته.',
+      calibNoLabels: (n) => `${n} صورة من غير تصنيفات. الضبط بدون تصنيفات: الحد اللي بيحوّل نفس نسبة الصور اللي مجموعة التدريب كانت بتحوّلها.`,
+      calibLabelled: (n) => `${n} صورة مصنّفة، الضبط على نص والقياس على النص التاني.`,
+      calibThr: 'الحد الناتج', calibSens: 'الحساسية', calibSpec: 'التخصص',
+      calibPPV: 'القيمة التنبؤية الموجبة عند النسبة دي', calibNPV: 'القيمة التنبؤية السالبة عند النسبة دي',
+      calibShipped: (t, s, sp) => `الحد الحالي ٠٫٢٩٥ بيدي حساسية ${s}٪ وتخصص ${sp}٪ على الصور دي.`,
+      calibCi: 'فاصل ثقة ٩٥٪',
+      calibMissed: 'عيون محتاجة إحالة اتفوّتت لكل ١٠٠٠',
     },
   };
 
@@ -129,7 +159,8 @@
   const CACHE_SIZE = 246;
 
   const state = { session: null, card: null, head: null, profiles: null, profile: 'ddr',
-                  img: null, last: null, batch: [], sel: -1, busy: false };
+                  img: null, last: null, batch: [], sel: -1, busy: false,
+                  calib: [], labels: null, calibBusy: false };
   const BATCH_MAX = 40;
 
   const $ = (id) => document.getElementById(id);
@@ -145,6 +176,9 @@
     profile: $('cameraProfile'), profileNote: $('profileNote'), profileTag: $('profileTag'),
     batch: $('batch'), batchBody: $('batchBody'), batchCount: $('batchCount'),
     batchSum: $('batchSum'), batchNote: $('batchNote'), csvBtn: $('csvBtn'), clearBtn: $('clearBtn'),
+    calibImages: $('calibImages'), calibLabels: $('calibLabels'), calibCount: $('calibCount'),
+    labelCount: $('labelCount'), calibRun: $('calibRun'), calibNote: $('calibNote'),
+    calibResult: $('calibResult'), calibPrevalence: $('calibPrevalence'),
   };
 
   // ---------- model ----------
@@ -595,6 +629,140 @@
 
   function pct(v) { return v == null ? '—' : (v * 100).toFixed(1) + '%'; }
 
+  // ---------- calibration kit ----------
+  // Fit the referral threshold on this clinic's own photographs. Two folds: fit on one
+  // half, score the other, swap, pool. The bootstrap resamples the pooled out-of-fold
+  // decisions, so the interval is the uncertainty of a sample this size, not a claim that
+  // the threshold was fitted on the photographs it is scored on.
+  function fitThreshold(pairs, target) {
+    let best = 0.02;
+    for (let t = 0.02; t <= 0.9801; t += 0.005) {
+      let tp = 0, fn = 0;
+      for (const { p, y } of pairs) { if (y === 1) { if (p >= t) tp++; else fn++; } }
+      if (tp + fn && tp / (tp + fn) >= target) best = t;
+    }
+    return best;
+  }
+
+  function opPoint(pairs, thr) {
+    let tp = 0, fp = 0, tn = 0, fn = 0;
+    for (const { p, y } of pairs) {
+      const call = p >= thr;
+      if (y === 1) { call ? tp++ : fn++; } else { call ? fp++ : tn++; }
+    }
+    return {
+      sens: tp + fn ? tp / (tp + fn) : NaN,
+      spec: tn + fp ? tn / (tn + fp) : NaN,
+      tp, fp, tn, fn,
+    };
+  }
+
+  function crossFit(pairs) {
+    const a = pairs.filter((_, i) => i % 2 === 0);
+    const b = pairs.filter((_, i) => i % 2 === 1);
+    const thrA = fitThreshold(a, 0.90), thrB = fitThreshold(b, 0.90);
+    return { thr: (thrA + thrB) / 2, scored: [...b.map((x) => ({ ...x, thr: thrA })), ...a.map((x) => ({ ...x, thr: thrB }))] };
+  }
+
+  function bootstrap(pairs, thr, fn, draws = 500) {
+    const out = [];
+    const n = pairs.length;
+    for (let d = 0; d < draws; d++) {
+      const sample = [];
+      for (let i = 0; i < n; i++) sample.push(pairs[(Math.random() * n) | 0]);
+      const v = fn(opPoint(sample, thr));
+      if (Number.isFinite(v)) out.push(v);
+    }
+    out.sort((x, y) => x - y);
+    return [out[Math.floor(out.length * 0.025)], out[Math.floor(out.length * 0.975)]];
+  }
+
+  function ppv(sens, spec, prev) {
+    const d = sens * prev + (1 - spec) * (1 - prev);
+    return d > 0 ? (sens * prev) / d : NaN;
+  }
+  function npv(sens, spec, prev) {
+    const d = spec * (1 - prev) + (1 - sens) * prev;
+    return d > 0 ? (spec * (1 - prev)) / d : NaN;
+  }
+
+  function parseLabels(text) {
+    const rows = text.split(/\r?\n/).filter((l) => l.trim());
+    if (!rows.length) return null;
+    const head = rows[0].split(',').map((h) => h.trim().toLowerCase());
+    const iName = head.findIndex((h) => h === 'image' || h === 'file' || h === 'name');
+    const iRef = head.findIndex((h) => h === 'referable' || h === 'label');
+    const iGrade = head.findIndex((h) => h === 'grade');
+    if (iName < 0 || (iRef < 0 && iGrade < 0)) return null;
+    const map = new Map();
+    for (const line of rows.slice(1)) {
+      const c = line.split(',').map((x) => x.trim());
+      const name = c[iName];
+      if (!name) continue;
+      const y = iRef >= 0 ? Number(c[iRef]) : (Number(c[iGrade]) >= 2 ? 1 : 0);
+      if (Number.isFinite(y)) map.set(name.toLowerCase(), y ? 1 : 0);
+    }
+    return map;
+  }
+
+  function renderCalib(res) {
+    const cells = [
+      { k: t('calibThr'), v: res.thr.toFixed(3), s: res.mode, cls: 'warn' },
+      { k: t('calibSens'), v: pct(res.sens), s: `${t('calibCi')} ${pct(res.sensCi[0])} - ${pct(res.sensCi[1])}`, cls: 'good' },
+      { k: t('calibSpec'), v: pct(res.spec), s: `${t('calibCi')} ${pct(res.specCi[0])} - ${pct(res.specCi[1])}` },
+      { k: t('calibPPV'), v: pct(res.ppv), s: `prevalence ${(res.prev * 100).toFixed(0)}%` },
+      { k: t('calibNPV'), v: pct(res.npv), s: `prevalence ${(res.prev * 100).toFixed(0)}%` },
+      { k: t('calibMissed'), v: String(res.missed), s: `${res.n} photographs, ${(res.prev * 100).toFixed(0)}% prevalence`, cls: '' },
+    ];
+    els.calibResult.innerHTML = cells.map((c) =>
+      `<div class="cell ${c.cls}"><div class="k">${c.k}</div><div class="v">${c.v}</div><div class="s">${c.s}</div></div>`
+    ).join('');
+    els.calibResult.hidden = false;
+  }
+
+  async function runCalibration() {
+    if (!state.calib.length || state.calibBusy) return;
+    const prev = Math.max(1, Math.min(99, Number(els.calibPrevalence.value) || 30)) / 100;
+    if (state.calib.length < 30) {
+      els.calibNote.textContent = t('calibNeedMore');
+      els.calibResult.hidden = true;
+      return;
+    }
+    const labelled = state.labels && state.calib.some((e) => state.labels.has(e.name.toLowerCase()));
+    let pairs, thr, mode;
+    if (labelled) {
+      pairs = state.calib.filter((e) => state.labels.has(e.name.toLowerCase()))
+        .map((e) => ({ p: e.p, y: state.labels.get(e.name.toLowerCase()) }));
+      const cf = crossFit(pairs);
+      thr = cf.thr;
+      mode = t('calibLabelled')(pairs.length);
+    } else {
+      pairs = state.calib.map((e) => ({ p: e.p, y: null }));
+      const target = state.profiles ? state.profiles.training_refer_volume || 0.588 : 0.588;
+      const sorted = [...pairs].map((x) => x.p).sort((a, b) => a - b);
+      thr = sorted[Math.max(0, Math.floor((1 - target) * (sorted.length - 1)))];
+      mode = t('calibNoLabels')(pairs.length);
+    }
+    const withY = pairs.filter((x) => x.y !== null);
+    if (!withY.length) {
+      // label-free: we can only report the threshold and the referral volume it produces
+      const share = pairs.filter((x) => x.p >= thr).length / pairs.length;
+      els.calibNote.textContent = `${mode} · ${t('calibThr')} ${thr.toFixed(3)} · ${(share * 100).toFixed(0)}% referred`;
+      els.calibResult.hidden = true;
+      return;
+    }
+    const pt = opPoint(withY, thr);
+    const sensCi = bootstrap(withY, thr, (o) => o.sens);
+    const specCi = bootstrap(withY, thr, (o) => o.spec);
+    renderCalib({
+      n: withY.length, thr, mode,
+      sens: pt.sens, spec: pt.spec, sensCi, specCi,
+      ppv: ppv(pt.sens, pt.spec, prev), npv: npv(pt.sens, pt.spec, prev),
+      prev, missed: Math.round((1 - pt.sens) * withY.filter((x) => x.y === 1).length / withY.length * 1000),
+    });
+    els.calibNote.textContent = mode;
+  }
+
   // ---------- inputs ----------
   function renderSamples() {
     fetch('samples/samples.json').then((r) => r.json()).then((list) => {
@@ -664,6 +832,28 @@
   });
   els.threshold.addEventListener('input', syncThreshold);
   els.profile.addEventListener('change', () => chooseProfile(els.profile.value));
+  els.calibImages.addEventListener('change', async (e) => {
+    const files = [...e.target.files].filter((f) => f.type.startsWith('image/')).slice(0, 200);
+    els.calibCount.textContent = '0';
+    state.calib = [];
+    for (let i = 0; i < files.length; i++) {
+      els.calibNote.textContent = t('calibFitting')(i + 1, files.length);
+      const entry = await readEntry(files[i]);
+      if (entry) state.calib.push({ name: entry.name, p: entry.last.probs[2] + entry.last.probs[3] + entry.last.probs[4] });
+      els.calibCount.textContent = String(state.calib.length);
+    }
+    els.calibNote.textContent = state.calib.length < 30 ? t('calibNeedMore') : t('calibNote');
+    if (state.calib.length) runCalibration();
+  });
+  els.calibLabels.addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    state.labels = parseLabels(await f.text());
+    els.labelCount.textContent = state.labels ? String(state.labels.size) : '—';
+    if (state.calib.length) runCalibration();
+  });
+  els.calibRun.addEventListener('click', runCalibration);
+  els.calibPrevalence.addEventListener('change', () => { if (state.calib.length) runCalibration(); });
   els.csvBtn.addEventListener('click', batchCsv);
   els.clearBtn.addEventListener('click', clearBatch);
 
