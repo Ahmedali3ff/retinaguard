@@ -183,6 +183,58 @@ while the fitted threshold does. Paraguay publishes seven stages, collapsed here
 binary question (moderate NPDR or worse is referable, exactly as DDR's grade 2 is). Neither
 cohort was used to train, tune, calibrate or choose anything.
 
+**Does the heat map mean anything?** (`src/explanation_audit.py`, `results/explanation_audit.json`)
+
+The demo claims the map shows where the referable score came from. That claim is now
+measured, on the shipped model, with no training.
+
+*Pointing game.* On IDRiD's 81 lesion-annotated photographs (microaneurysms, haemorrhages,
+hard and soft exudates), where does the map peak?
+
+| | hit rate | chance |
+|---|---|---|
+| peak pixel on an annotated lesion | **0.099** | 0.031 |
+| with 2 px of tolerance around the lesion | **0.333** | 0.092 |
+
+Three times better than chance, and still wrong two times out of three. The map is a hint,
+not a lesion detector, and the demo should not be read as one. Its mass also leans to the
+middle of the crop (34% of it in the central quarter of the frame, against 25% by area).
+
+*Insertion and deletion.* Reveal the pixels the map ranks highest, 5% at a time, and watch
+the referable probability; then hide them. A map that means something climbs faster and
+falls faster than a random ordering.
+
+| order | insertion AUC | deletion AUC |
+|---|---|---|
+| the map's ranking | **0.923** | **0.734** |
+| a random ranking | 0.776 | 0.787 |
+
+Both directions favour the map: its top pixels raise the score by more, and hiding them
+costs more than hiding random pixels. The map is faithful; it is just not precise.
+
+*Artefact attribution.* Share of the map's mass that lands outside the illuminated retina,
+as a density ratio (1.0 means the map spreads over the border in proportion to its area):
+
+| cohort | all images | true positives | false positives |
+|---|---|---|---|
+| IDRiD | 0.33 | — | — |
+| FDR26, Morocco | 1.55 | 0.44 | **2.18** |
+| Paraguay | 2.97 | 0.38 | **3.74** |
+
+When the model is right, its map sits on the retina. When it is wrong on an external
+camera, the map is five to ten times more concentrated on the border outside the
+illuminated retina. That is the mechanism behind the false positive in `docs/gradcam.png`,
+measured rather than asserted.
+
+One caveat that keeps this honest: on an image the model scores near zero the map is almost
+flat, so its share outside the retina is noise. The true-negative row of that table is not
+evidence of anything, and only the referred images are interpretable.
+
+MAPLES-DR was the second candidate for this audit and is not used. Its archive holds masks
+and grades but no photographs, and the photographs it annotates are Messidor, which is
+released on request to ADCIS. Pairing them would mean accepting Messidor's terms, so the
+audit stays on IDRiD, where images and masks ship together under CC BY 4.0.
+
 **By capture source, on the held-out test set** (`results/finetuned_clean_by_source.json`,
 `src/evaluate_by_source.py`)
 
@@ -331,6 +383,28 @@ python src/export_onnx.py                # web/model/retinaguard.onnx + model ca
 python src/export_camera_profiles.py     # web/model/camera_profiles.json, from the committed results
 ```
 
+**Recheck the explanation audit.** The per-image pointing game is committed, so its two
+hit rates recompute without the 584 MB image archive:
+
+```bash
+python - <<'EOF'
+import csv
+rows = list(csv.DictReader(open("results/explanation_pointing.csv")))
+for k in ("hit", "hit_dilated"):
+    print(k, round(sum(int(r[k]) for r in rows) / len(rows), 4))
+for k in ("lesion_area", "lesion_area_dilated"):
+    print("chance", k, round(sum(float(r[k]) for r in rows) / len(rows), 4))
+EOF
+```
+
+Rerunning the audit itself needs the IDRiD segmentation archive (CC BY 4.0):
+
+```bash
+python src/explanation_audit.py --idrid /path/to/idrid/extracted \
+    --cohort fdr26:/path/to/fdr26 --cohort paraguay:/path/to/paraguay \
+    --out results/explanation_audit.json
+```
+
 **Recheck an external number without downloading a dataset.** The prediction CSVs are
 committed, so the reported numbers recompute in a second from numpy alone, which is what CI
 does on every push:
@@ -416,7 +490,9 @@ else is code, metrics and figures.
 External sets, all CC BY 4.0 and all used only for measurement, never for training or tuning:
 
 - **IDRiD**, Porwal, Pachade and Kokare, *Indian Diabetic Retinopathy Image Dataset*,
-  Data 3(3):25 (2018), [mdpi.com/2306-5729/3/3/25](https://www.mdpi.com/2306-5729/3/3/25).
+  Data 3(3):25 (2018), [mdpi.com/2306-5729/3/3/25](https://www.mdpi.com/2306-5729/3/3/25);
+  the lesion annotations used by the explanation audit are its segmentation release,
+  [doi:10.5281/zenodo.4645403](https://doi.org/10.5281/zenodo.4645403).
 - **FDR26**, Oujda, Morocco, [doi:10.5281/zenodo.23101200](https://doi.org/10.5281/zenodo.23101200).
 - **Paraguay**, Castillo Benítez, Castro Matto, Mello Román, Vázquez Noguera, García-Torres,
   Ayala, Pinto-Roa, Gardel-Sotomayor, Facon and Grillo, *Dataset from fundus images for the

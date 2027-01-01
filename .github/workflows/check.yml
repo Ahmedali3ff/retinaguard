@@ -34,6 +34,17 @@ jobs:
                       raise SystemExit(f"{name}.{key}: recomputed {got.get(key)} but the repo says {value}")
           print("both external cohorts reproduce from the committed predictions")
           EOF
+      - name: The pointing game still recomputes from the committed rows
+        run: |
+          python - <<'EOF'
+          import csv
+          rows = list(csv.DictReader(open("results/explanation_pointing.csv")))
+          hit = sum(int(r["hit"]) for r in rows) / len(rows)
+          chance = sum(float(r["lesion_area"]) for r in rows) / len(rows)
+          if abs(hit - 0.0988) > 5e-4 or abs(chance - 0.0307) > 5e-4:
+              raise SystemExit(f"pointing game drifted: hit {hit:.4f}, chance {chance:.4f}")
+          print(f"pointing game reproduces: hit {hit:.4f} against chance {chance:.4f}")
+          EOF
       - name: The demo's camera profiles match the measured results
         run: |
           python src/export_camera_profiles.py
