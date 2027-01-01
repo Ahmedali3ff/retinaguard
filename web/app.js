@@ -10,6 +10,90 @@
   'use strict';
 
   const GRADES = ['No DR', 'Mild', 'Moderate', 'Severe', 'Proliferative'];
+
+  const I18N = {
+    en: {
+      tagline: 'retinal screening, on device', nocloud: 'no upload · no server',
+      loading: 'loading model', ready: 'model ready', failed: 'model failed to load',
+      eyebrow: 'On-device diabetic retinopathy triage',
+      h1: 'Read a retinal photograph<br>and see <em>where</em> the model looked.',
+      lede: 'A MobileNetV3-Small network fine-tuned on 8,765 retinal images grades one photograph and answers a single question: does this eye need a clinician? Everything below runs in this tab. No GPU, no server, no image leaves the device.',
+      photograph: 'Photograph', reading: 'Reading', hint: 'drag, paste, or pick a sample',
+      drop: 'Drop a fundus photograph', dropsub: 'JPEG or PNG, any size',
+      samples: 'Samples from the held-out test set', threshold: 'Referral threshold',
+      thresholdNote: 'Operating point chosen for 90% sensitivity on validation data.',
+      empty1: 'No photograph yet.',
+      empty2: 'Pick a sample to see the grade, the confidence behind it, and the heat map.',
+      quality: 'Image quality', anyway: 'Read it anyway', explain: 'What it looked at',
+      photo: 'Photo', overlay: 'Overlay', heat: 'Heat map',
+      viewtag: 'Grad-CAM · referable score',
+      camnote: 'Warmer colour means the referable score depended more on that region.',
+      report: 'Download report',
+      reportNote: 'One file, with the photograph, the reading and the heat map.',
+      about: 'How it was measured', data: 'Data', limits: 'Limits',
+      limitsBody: 'This is a science-fair prototype, not a medical device. It was trained on one public dataset from one country, it has never seen a real patient, and it cannot detect other eye diseases. A high score means it is worth a clinician looking, never a diagnosis.',
+      foot: 'RetinaGuard · PyTorch → ONNX → onnxruntime-web',
+      refer: 'Refer to a clinician', clear: 'No referable signs',
+      subRefer: (p, t) => `referable probability ${p} ≥ threshold ${t}`,
+      subClear: (p, t) => `referable probability ${p} < threshold ${t}`,
+      ms: (v) => `${v} ms end to end in this tab`,
+      opPoint: (s, sp, r) => `At this point on the held-out test set: ${s}% of referable eyes flagged, ${sp}% of healthy eyes cleared, ${r}% of all images referred.`,
+      g0: 'No DR', g1: 'Mild', g2: 'Moderate', g3: 'Severe', g4: 'Proliferative',
+      s_proliferative: 'proliferative', s_moderate: 'moderate', s_mild: 'mild', s_no_dr: 'no dr',
+      q_disc: 'The retinal disc is missing or cropped away. Use the full fundus photograph.',
+      q_dark: 'This photograph is too dark to grade. Retake it with more illumination.',
+      q_bright: 'This photograph is over-exposed, so the retina is washed out.',
+      q_art: 'Bright reflections or artefacts cover too much of the image to grade it reliably.',
+    },
+    ar: {
+      tagline: 'فحص الشبكية على جهازك', nocloud: 'بدون رفع · بدون سيرفر',
+      loading: 'جارٍ تحميل الموديل', ready: 'الموديل جاهز', failed: 'تعذّر تحميل الموديل',
+      eyebrow: 'فحص اعتلال الشبكية السكري على الجهاز',
+      h1: 'اقرأ صورة قاع العين<br>وشوف <em>فين</em> الموديل بصّ.',
+      lede: 'شبكة MobileNetV3-Small مدرَّبة على ٨٧٦٥ صورة قاع عين، بتقيّم الصورة وبتجاوب على سؤال واحد: العين دي محتاجة دكتور؟ كل حاجة هنا بتشتغل جوه التاب. مفيش كارت شاشة، مفيش سيرفر، ومفيش صورة بتطلع من جهازك.',
+      photograph: 'الصورة', reading: 'القراءة', hint: 'اسحب، الزق، أو اختار نموذج',
+      drop: 'اسحب صورة قاع عين هنا', dropsub: 'JPEG أو PNG، أي مقاس',
+      samples: 'نماذج من مجموعة الاختبار المحجوزة', threshold: 'حدّ الإحالة',
+      thresholdNote: 'نقطة التشغيل مختارة عند حساسية ٩٠٪ على بيانات التحقق.',
+      empty1: 'مفيش صورة لسه.',
+      empty2: 'اختار نموذج عشان تشوف التقييم ونسبة الثقة وخريطة الحرارة.',
+      quality: 'جودة الصورة', anyway: 'اقرأها برضه', explain: 'الموديل بصّ فين',
+      photo: 'الصورة', overlay: 'مدمجة', heat: 'خريطة حرارة',
+      viewtag: 'Grad-CAM · درجة الإحالة',
+      camnote: 'اللون الأسخن معناه إن درجة الإحالة اعتمدت على المنطقة دي أكتر.',
+      report: 'نزّل التقرير',
+      reportNote: 'ملف واحد فيه الصورة والقراءة وخريطة الحرارة.',
+      about: 'إزاي اتقاست', data: 'البيانات', limits: 'الحدود',
+      limitsBody: 'ده نموذج بحثي لمشروع معرض علوم، ومش جهاز طبي. اتدرب على مجموعة بيانات واحدة من بلد واحد، وعمره ما شاف مريض حقيقي، ومش بيكتشف أمراض عين تانية. النتيجة العالية معناها "محتاجة نظرة دكتور"، مش تشخيص.',
+      foot: 'RetinaGuard · PyTorch → ONNX → onnxruntime-web',
+      refer: 'إحالة لدكتور', clear: 'مفيش علامات إحالة',
+      subRefer: (p, t) => `احتمال الإحالة ${p} ≥ الحد ${t}`,
+      subClear: (p, t) => `احتمال الإحالة ${p} < الحد ${t}`,
+      ms: (v) => `${v} مللي ثانية داخل التاب`,
+      opPoint: (s, sp, r) => `عند النقطة دي على مجموعة الاختبار: ${s}٪ من العيون المحتاجة إحالة اتلقطت، ${sp}٪ من العيون السليمة اتعدّت، ${r}٪ من كل الصور اتحوّلت.`,
+      g0: 'لا اعتلال', g1: 'خفيف', g2: 'متوسط', g3: 'شديد', g4: 'تكاثري',
+      s_proliferative: 'تكاثري', s_moderate: 'متوسط', s_mild: 'خفيف', s_no_dr: 'لا اعتلال',
+      q_disc: 'قرص العين مش موجود أو الصورة مقصوصة. استخدم صورة قاع عين كاملة.',
+      q_dark: 'الصورة غامقة جدًا للتقييم. صوّرها بإضاءة أعلى.',
+      q_bright: 'الصورة محروقة من الإضاءة، فالشبكية ضايعة.',
+      q_art: 'انعكاسات أو تشويش لامع مغطّي جزء كبير من الصورة، فمينفعش نقيّمها بثقة.',
+    },
+  };
+
+  let lang = 'en';
+  function t(key) { const v = I18N[lang][key] ?? I18N.en[key]; return v; }
+  function applyLang(next) {
+    lang = next;
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-html]').forEach((el) => { el.innerHTML = t(el.dataset.i18nHtml); });
+    const b = document.getElementById('langBtn');
+    if (b) b.textContent = lang === 'ar' ? 'EN' : 'ع';
+    if (state.card) { renderMetrics(); renderSamples(); }
+    syncThreshold();
+    if (state.last) render();
+  }
   const MEAN = [0.485, 0.456, 0.406];
   const STD = [0.229, 0.224, 0.225];
   const SIZE = 224;
@@ -44,7 +128,7 @@
     state.session = await ort.InferenceSession.create('model/retinaguard.onnx', {
       executionProviders: ['wasm'], graphOptimizationLevel: 'all',
     });
-    els.status.textContent = 'model ready';
+    els.status.textContent = t('ready');
     els.pill.classList.add('ready');
     renderMetrics();
     renderSamples();
@@ -115,10 +199,10 @@
       if (l < 8) dark++;
     }
     const mean = sum / n, satF = sat / n, darkF = dark / n;
-    if (darkF > 0.30) return { ok: false, reason: 'The retinal disc is missing or cropped away. Use the full fundus photograph.' };
-    if (mean < 24) return { ok: false, reason: 'This photograph is too dark to grade. Retake it with more illumination.' };
-    if (mean > 215) return { ok: false, reason: 'This photograph is over-exposed, so the retina is washed out.' };
-    if (satF > 0.02) return { ok: false, reason: 'Bright reflections or artefacts cover too much of the image to grade it reliably.' };
+    if (darkF > 0.30) return { ok: false, reason: 'q_disc' };
+    if (mean < 24) return { ok: false, reason: 'q_dark' };
+    if (mean > 215) return { ok: false, reason: 'q_bright' };
+    if (satF > 0.02) return { ok: false, reason: 'q_art' };
     return { ok: true, reason: '' };
   }
 
@@ -188,16 +272,16 @@
     const q = state.last.quality;
     const blocked = !q.ok && !state.override;
     els.quality.hidden = q.ok;
-    if (!q.ok) els.qualityText.textContent = q.reason;
+    if (!q.ok) els.qualityText.textContent = t(q.reason);
     els.verdict.hidden = blocked;
     els.bars.hidden = blocked;
     els.explain.hidden = blocked;
     els.verdict.classList.toggle('refer', refer);
     els.verdict.classList.toggle('clear', !refer);
-    els.verdictLabel.textContent = refer ? 'Refer to a clinician' : 'No referable signs';
+    els.verdictLabel.textContent = refer ? t('refer') : t('clear');
     els.verdictSub.textContent = refer
-      ? `referable probability ${pRef.toFixed(3)} ≥ threshold ${thr.toFixed(2)}`
-      : `referable probability ${pRef.toFixed(3)} < threshold ${thr.toFixed(2)}`;
+      ? t('subRefer')(pRef.toFixed(3), thr.toFixed(2))
+      : t('subClear')(pRef.toFixed(3), thr.toFixed(2));
 
     els.gaugeNum.textContent = pRef.toFixed(2);
     const arc = 163;
@@ -208,13 +292,13 @@
     probs.forEach((p, i) => {
       const row = document.createElement('div');
       row.className = 'bar-row' + (i === cls ? ' top' : '');
-      row.innerHTML = `<span>${GRADES[i]}</span>
+      row.innerHTML = `<span>${t('g' + i)}</span>
         <span class="bar-track"><span class="bar-fill" style="width:${(p * 100).toFixed(1)}%"></span></span>
         <span class="bar-val">${(p * 100).toFixed(1)}%</span>`;
       els.bars.appendChild(row);
     });
 
-    els.timing.textContent = `${ms.toFixed(0)} ms end to end in this tab`;
+    els.timing.textContent = t('ms')(ms.toFixed(0));
     drawView();
   }
 
@@ -273,10 +357,10 @@
     if (state.ops) {
       let best = state.ops.curve[0];
       for (const p of state.ops.curve) if (Math.abs(p.threshold - t) < Math.abs(best.threshold - t)) best = p;
-      els.thresholdNote.textContent =
-        `At this point on the held-out test set: ${(best.sensitivity * 100).toFixed(0)}% of referable eyes ` +
-        `flagged, ${(best.specificity * 100).toFixed(0)}% of healthy eyes cleared, ` +
-        `${(best.referred_fraction * 100).toFixed(0)}% of all images referred.`;
+      els.thresholdNote.textContent = t('opPoint')(
+        (best.sensitivity * 100).toFixed(0),
+        (best.specificity * 100).toFixed(0),
+        (best.referred_fraction * 100).toFixed(0));
     }
     if (state.last) render();
   }
@@ -310,8 +394,8 @@
         const b = document.createElement('button');
         b.className = 'sample';
         b.style.backgroundImage = `url(samples/${s.file})`;
-        b.title = `true label: ${s.label.replace('_', ' ')}`;
-        b.innerHTML = `<span>${s.label.replace('_', ' ')}</span>`;
+        b.title = s.label.replace('_', ' ');
+        b.innerHTML = `<span>${t('s_' + s.label)}</span>`;
         b.onclick = () => loadUrl(`samples/${s.file}`);
         els.strip.appendChild(b);
       });
@@ -413,7 +497,7 @@ referable probability ${pRef.toFixed(3)} against a threshold of ${thr.toFixed(2)
 Model: MobileNetV3-Small, 0.92 M parameters, 3.73 MB ONNX, calibration temperature 0.663.
 Held-out test AUC 0.920 on 1,878 images. This is a research prototype, not a medical device:
 no regulatory clearance, never evaluated on real patients, one training dataset from one
-country. A high score means "worth a clinician's look", never a diagnosis.
+country. A high score means it is worth a clinician looking, never a diagnosis.
 </div>
 </div></body></html>`;
   }
@@ -428,11 +512,15 @@ country. A high score means "worth a clinician's look", never a diagnosis.
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 
+  const langBtn = document.getElementById('langBtn');
+  if (langBtn) langBtn.addEventListener('click', () => applyLang(lang === 'ar' ? 'en' : 'ar'));
+  applyLang('en');
+
   els.readAnyway.addEventListener('click', () => { state.override = true; render(); });
   els.reportBtn.addEventListener('click', downloadReport);
 
   boot().catch((err) => {
-    els.status.textContent = 'model failed to load';
+    els.status.textContent = t('failed');
     console.error(err);
   });
 })();

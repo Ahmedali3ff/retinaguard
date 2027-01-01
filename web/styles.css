@@ -680,3 +680,35 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 6px rg
   margin-top: 14px;
 }
 .report-row .note { margin: 0; }
+
+/* ---------- language toggle + RTL ---------- */
+.pill.lang {
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  padding: 5px 11px;
+  color: var(--text);
+  background: rgba(255, 255, 255, .04);
+}
+.pill.lang:hover { border-color: rgba(255, 178, 87, .6); color: var(--accent); }
+
+html[dir="rtl"] body { font-family: "Noto Sans Arabic", "Segoe UI", Tahoma, var(--sans); }
+html[dir="rtl"] .hero h1 { letter-spacing: 0; line-height: 1.25; }
+html[dir="rtl"] .brand-text i,
+html[dir="rtl"] .eyebrow,
+html[dir="rtl"] .label,
+html[dir="rtl"] .panel-head h2,
+html[dir="rtl"] .explain-head h3,
+html[dir="rtl"] .about h3,
+html[dir="rtl"] .stat .k { letter-spacing: 0; }
+html[dir="rtl"] .bar-row { grid-template-columns: 96px 1fr 48px; }
+html[dir="rtl"] .bar-val,
+html[dir="rtl"] .stat .v,
+html[dir="rtl"] .ticks { direction: ltr; }
+html[dir="rtl"] .viewer-tag { left: auto; right: 10px; }
+html[dir="rtl"] .sample span { text-align: right; }
+html[dir="rtl"] .panel-head .hint { margin-left: 0; margin-right: auto; }
+html[dir="rtl"] .threshold-head { flex-direction: row; }
+@media (max-width: 640px) {
+  html[dir="rtl"] .bar-row { grid-template-columns: 78px 1fr 44px; }
+}
