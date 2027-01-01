@@ -90,6 +90,7 @@
     document.querySelectorAll('[data-i18n-html]').forEach((el) => { el.innerHTML = t(el.dataset.i18nHtml); });
     const b = document.getElementById('langBtn');
     if (b) b.textContent = lang === 'ar' ? 'EN' : 'ع';
+    els.status.textContent = state.session ? t('ready') : t('loading');
     if (state.card) { renderMetrics(); renderSamples(); }
     syncThreshold();
     if (state.last) render();
