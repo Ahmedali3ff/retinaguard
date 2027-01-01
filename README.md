@@ -253,6 +253,44 @@ threshold rule, and a positive result that means something different on each cam
 Messidor-2 is not in the table. It is released on request to ADCIS, so using it would mean
 accepting its terms, which is not mine to accept.
 
+**The ungradable class, learned instead of guessed** (`src/third_class.py`, `results/third_class.json`)
+
+DDR ships 1,151 photographs its own graders marked "cannot grade". The shipped model never
+saw them and the demo's quality gate is four hand-written rules that fire on 2.5% of FDR26
+and on none of Paraguay or IDRiD. So the ungradable images were trained as a sixth class:
+the same MobileNetV3-Small, three epochs, class-weighted loss, exported as
+`web/model/ungradable.onnx`.
+
+On DDR's own held-out test split (4,105 images, 346 of them ungradable):
+
+| measure | value |
+|---|---|
+| ungradable detection AUC | **0.972** |
+| share of ungradable photographs called ungradable | 0.870 |
+| share of gradable photographs wrongly called ungradable | 0.020 |
+| retake rate at a 0.5 threshold | 0.084 |
+| ungradable recall at that threshold | 0.841 |
+
+That answers the question the hand gate could not: the model can recognise a photograph it
+cannot read, at 84% recall and 1.4% false retakes on its own cohort.
+
+It does not transfer as a quality detector. On external cohorts, which contain no ungradable
+photographs by construction, the learned gate flags 0.0% of FDR26, 5.5% of Paraguay and 0.0%
+of IDRiD at 0.5. Conservative in the safe direction, but it was never shown a badly lit
+Moroccan or Paraguayan photograph, so it cannot be credited with catching one.
+
+Two consequences, both stated rather than assumed. The grade numbers in that run are on
+DDR's *published* split, the leaking one audited above, which is why its referable AUC there
+is 0.843 rather than 0.920; the run is reported for the ungradable question, not as a new
+headline. And the model is exported and measured but **not wired into the demo**: at 0% on
+two of three external cohorts it would change nothing a visitor sees, and it would add
+another 3.6 MB to the page. Wiring it in is one line in `web/app.js` the day there is an
+external cohort with real ungradable images to check it against.
+
+The ungradable class comes from the same DDR release as the training data, so this model
+inherits DDR's CC BY-NC-SA terms. The code licence, the shipped grading model and the
+repository's visibility are unchanged.
+
 **Three answers instead of one: refer, rescreen, retake** (`src/three_way.py`, `results/three_way.json`)
 
 A screening tool that can only say yes or no has to answer on a photograph it cannot read.
@@ -494,6 +532,13 @@ python src/evaluate_external.py          # results/idrid_external_metrics.json
 python src/gradcam.py                    # results/gradcam_cases.csv + figures
 python src/export_onnx.py                # web/model/retinaguard.onnx + model card
 python src/export_camera_profiles.py     # web/model/camera_profiles.json, from the committed results
+```
+
+**Retrain the ungradable class.** Needs the DDR archive; the cache step is resumable.
+
+```bash
+python src/third_class.py cache && python src/third_class.py train --epochs 3 \
+    && python src/third_class.py eval && python src/third_class.py export
 ```
 
 **Recheck the duplicate audit.** Needs the image archives; the hash is deterministic:

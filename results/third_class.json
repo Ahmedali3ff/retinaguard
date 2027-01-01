@@ -1,0 +1,85 @@
+{
+  "classes": [
+    "No DR",
+    "Mild",
+    "Moderate",
+    "Severe",
+    "Proliferative",
+    "Ungradable"
+  ],
+  "epochs_trained": 3,
+  "valid": {
+    "n": 2733,
+    "n_ungradable": 230,
+    "ungradable_auc": 0.9639,
+    "ungradable_called_rate": 0.6565,
+    "gradable_called_ungradable_rate": 0.0024,
+    "five_grade_accuracy_on_gradable": 0.7651,
+    "referable_auc_on_gradable": 0.9488,
+    "retake_at_0.5": {
+      "retake_rate": 0.0512,
+      "ungradable_recall": 0.587,
+      "gradable_flagged": 0.002
+    },
+    "retake_at_0.7": {
+      "retake_rate": 0.0384,
+      "ungradable_recall": 0.4522,
+      "gradable_flagged": 0.0004
+    },
+    "retake_at_0.9": {
+      "retake_rate": 0.0139,
+      "ungradable_recall": 0.1652,
+      "gradable_flagged": 0.0
+    }
+  },
+  "test": {
+    "n": 4105,
+    "n_ungradable": 346,
+    "ungradable_auc": 0.9724,
+    "ungradable_called_rate": 0.8699,
+    "gradable_called_ungradable_rate": 0.0197,
+    "five_grade_accuracy_on_gradable": 0.6837,
+    "referable_auc_on_gradable": 0.8427,
+    "retake_at_0.5": {
+      "retake_rate": 0.0838,
+      "ungradable_recall": 0.841,
+      "gradable_flagged": 0.0141
+    },
+    "retake_at_0.7": {
+      "retake_rate": 0.0721,
+      "ungradable_recall": 0.7717,
+      "gradable_flagged": 0.0077
+    },
+    "retake_at_0.9": {
+      "retake_rate": 0.029,
+      "ungradable_recall": 0.3324,
+      "gradable_flagged": 0.0011
+    }
+  },
+  "external_gate": {
+    "fdr26": {
+      "n": 200,
+      "flag_0.5": 0.0,
+      "flag_0.7": 0.0,
+      "median": 0.0086
+    },
+    "paraguay": {
+      "n": 200,
+      "flag_0.5": 0.055,
+      "flag_0.7": 0.045,
+      "median": 0.0224
+    },
+    "idrid": {
+      "n": 81,
+      "flag_0.5": 0.0,
+      "flag_0.7": 0.0,
+      "median": 0.002
+    }
+  },
+  "protocol": "six-class model (five DDR grades plus ungradable) trained on DDR's published split, 3 epochs, class-weighted cross-entropy with label smoothing, MobileNetV3-Small as in the shipped model; evaluated on DDR's own published valid and test splits, which are the leaking split the README audits, so the grade numbers here are not comparable to the clean-split headline and are reported for the ungradable question only",
+  "notes": {
+    "ungradable_class": "DDR's 1,151 grade-5 photographs, trained as class 5",
+    "licence": "the ungradable class comes from the same DDR release (CC BY-NC-SA 4.0), so this model inherits those terms; the code licence is untouched",
+    "external_gate": "share of external photographs the learned gate calls ungradable at 0.5 and 0.7; those cohorts contain no ungradable images by construction, so a high share would be false retakes"
+  }
+}
