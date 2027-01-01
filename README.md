@@ -183,6 +183,49 @@ while the fitted threshold does. Paraguay publishes seven stages, collapsed here
 binary question (moderate NPDR or worse is referable, exactly as DDR's grade 2 is). Neither
 cohort was used to train, tune, calibrate or choose anything.
 
+**Three answers instead of one: refer, rescreen, retake** (`src/three_way.py`, `results/three_way.json`)
+
+A screening tool that can only say yes or no has to answer on a photograph it cannot read.
+This adds the third answer with a stated guarantee. A split-conformal rule is calibrated on
+DDR's validation split: at error rate alpha the prediction set contains the true class with
+probability at least 1 - alpha, and when the set holds both classes the tool is not entitled
+to answer and asks for another photograph.
+
+| alpha | refer if p >= | rescreen if p <= | retake band | coverage, DDR test | FDR26 | Paraguay | IDRiD |
+|---|---|---|---|---|---|---|---|
+| 0.05 | 0.237 | 0.763 | 0.237 - 0.763 | 0.938 | 0.940 | 0.956 | **0.845** |
+| 0.10 | 0.371 | 0.629 | 0.371 - 0.629 | 0.888 | 0.878 | 0.930 | **0.796** |
+| nominal | | | | 0.95 / 0.90 | | | |
+
+The guarantee holds where the exchangeability assumption does. At alpha 0.10 it is met on
+the training cohort and on two external ones, and it **breaks on IDRiD**, where coverage
+falls to 0.796 against a promised 0.90. A different camera is enough to void the promise,
+which is the honest reading: conformal coverage is not a property that travels by itself.
+
+What the third answer costs, against the shipped single threshold of 0.295, at alpha 0.10:
+
+| cohort | refer rate, shipped -> three-way | retake rate | missed referable per 1,000, shipped -> three-way |
+|---|---|---|---|
+| DDR test | 0.530 -> 0.488 | 0.109 | 47 -> 64 |
+| FDR26 | 0.749 -> 0.664 | 0.195 | 50 -> 74 |
+| Paraguay | 0.525 -> 0.487 | 0.070 | 43 -> 56 |
+| IDRiD | 0.893 -> 0.864 | 0.146 | 39 -> 39 |
+
+Read that table plainly: the conformal rule does **not** buy a better trade-off. It refers
+fewer eyes and misses more referable ones, because its referral threshold sits at 1 - q
+(0.371) rather than 0.295. What it buys is that the abstention is explicit and named, with a
+coverage figure attached, instead of a probability the reader has to interpret. If the goal
+is to miss as few referable eyes as possible at a fixed referral volume, the plain threshold
+at 0.295 is better, and this project should say so.
+
+Two limits, both measured. The demo's four-rule quality gate is close to inert on external
+photographs: it flags 2.5% of FDR26 and none of Paraguay or IDRiD, so "confidently wrong on
+low-quality images" cannot be measured with it. And the trained third class is not built:
+that needs DDR's 1,151 ungradable photographs, which ship as ten multi-gigabyte chunks in a
+Google Drive folder with no direct-download route from this machine. Until the gate is
+learned rather than hand-written, the retake answer is a rule about the model's own
+uncertainty, not about the photograph's quality.
+
 **Does the heat map mean anything?** (`src/explanation_audit.py`, `results/explanation_audit.json`)
 
 The demo claims the map shows where the referable score came from. That claim is now
@@ -381,6 +424,13 @@ python src/evaluate_external.py          # results/idrid_external_metrics.json
 python src/gradcam.py                    # results/gradcam_cases.csv + figures
 python src/export_onnx.py                # web/model/retinaguard.onnx + model card
 python src/export_camera_profiles.py     # web/model/camera_profiles.json, from the committed results
+```
+
+**Recheck the three-way rule.** It reads committed predictions only, so it runs without any
+photographs (the quality-gate line is skipped when a cohort's images are absent):
+
+```bash
+python src/three_way.py --out /tmp/three_way.json
 ```
 
 **Recheck the explanation audit.** The per-image pointing game is committed, so its two

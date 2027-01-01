@@ -1,0 +1,193 @@
+{
+  "protocol": "split conformal on the referable probability, calibrated on DDR validation; prediction set holds both classes when q < p < 1 - q, which is the abstain band",
+  "calibration": {
+    "n": 1879,
+    "source": "results/ddr_valid_predictions.csv"
+  },
+  "alphas": {
+    "0.05": {
+      "alpha": 0.05,
+      "q": 0.763,
+      "refer_threshold": 0.237,
+      "rescreen_threshold": 0.763,
+      "cohorts": {
+        "ddr_test": {
+          "n": 1878,
+          "coverage": 0.9377,
+          "abstain_rate": 0.2338,
+          "refer_rate": 0.3328,
+          "rescreen_rate": 0.4334,
+          "sensitivity_when_answered": 0.9019,
+          "specificity_when_answered": 0.9318
+        },
+        "idrid_test": {
+          "n": 103,
+          "coverage": 0.8447,
+          "abstain_rate": 0.2718,
+          "refer_rate": 0.6505,
+          "rescreen_rate": 0.0777,
+          "sensitivity_when_answered": 0.9322,
+          "specificity_when_answered": 0.25
+        },
+        "fdr26": {
+          "n": 2777,
+          "coverage": 0.9395,
+          "abstain_rate": 0.421,
+          "refer_rate": 0.4134,
+          "rescreen_rate": 0.1656,
+          "sensitivity_when_answered": 0.9344,
+          "specificity_when_answered": 0.8042
+        },
+        "paraguay": {
+          "n": 1437,
+          "coverage": 0.9562,
+          "abstain_rate": 0.1879,
+          "refer_rate": 0.3807,
+          "rescreen_rate": 0.4315,
+          "sensitivity_when_answered": 0.9187,
+          "specificity_when_answered": 0.9728
+        }
+      }
+    },
+    "0.1": {
+      "alpha": 0.1,
+      "q": 0.6289,
+      "refer_threshold": 0.3711,
+      "rescreen_threshold": 0.6289,
+      "cohorts": {
+        "ddr_test": {
+          "n": 1878,
+          "coverage": 0.8876,
+          "abstain_rate": 0.1086,
+          "refer_rate": 0.3797,
+          "rescreen_rate": 0.5117,
+          "sensitivity_when_answered": 0.8383,
+          "specificity_when_answered": 0.9024
+        },
+        "idrid_test": {
+          "n": 103,
+          "coverage": 0.7961,
+          "abstain_rate": 0.1456,
+          "refer_rate": 0.7184,
+          "rescreen_rate": 0.1359,
+          "sensitivity_when_answered": 0.9344,
+          "specificity_when_answered": 0.3704
+        },
+        "fdr26": {
+          "n": 2777,
+          "coverage": 0.8776,
+          "abstain_rate": 0.1948,
+          "refer_rate": 0.4689,
+          "rescreen_rate": 0.3363,
+          "sensitivity_when_answered": 0.8501,
+          "specificity_when_answered": 0.8445
+        },
+        "paraguay": {
+          "n": 1437,
+          "coverage": 0.9297,
+          "abstain_rate": 0.0696,
+          "refer_rate": 0.4175,
+          "rescreen_rate": 0.5129,
+          "sensitivity_when_answered": 0.8786,
+          "specificity_when_answered": 0.969
+        }
+      }
+    },
+    "0.2": {
+      "alpha": 0.2,
+      "q": 0.4561,
+      "refer_threshold": 0.5439,
+      "rescreen_threshold": 0.4561,
+      "cohorts": {
+        "ddr_test": {
+          "n": 1878,
+          "coverage": 0.8237,
+          "abstain_rate": 0.0,
+          "refer_rate": 0.4127,
+          "rescreen_rate": 0.5543,
+          "sensitivity_when_answered": 0.7808,
+          "specificity_when_answered": 0.8588
+        },
+        "idrid_test": {
+          "n": 103,
+          "coverage": 0.6699,
+          "abstain_rate": 0.0,
+          "refer_rate": 0.767,
+          "rescreen_rate": 0.165,
+          "sensitivity_when_answered": 0.8906,
+          "specificity_when_answered": 0.3077
+        },
+        "fdr26": {
+          "n": 2777,
+          "coverage": 0.7512,
+          "abstain_rate": 0.0,
+          "refer_rate": 0.5131,
+          "rescreen_rate": 0.4094,
+          "sensitivity_when_answered": 0.7539,
+          "specificity_when_answered": 0.7471
+        },
+        "paraguay": {
+          "n": 1437,
+          "coverage": 0.8838,
+          "abstain_rate": 0.0,
+          "refer_rate": 0.4342,
+          "rescreen_rate": 0.5414,
+          "sensitivity_when_answered": 0.825,
+          "specificity_when_answered": 0.9428
+        }
+      }
+    }
+  },
+  "cost_vs_shipped": {
+    "ddr_test": {
+      "shipped_threshold": 0.295,
+      "shipped_refer_rate": 0.5298,
+      "shipped_missed_referable_per_1000": 47,
+      "three_way_refer_rate": 0.4883,
+      "three_way_retake_rate": 0.1086,
+      "three_way_missed_referable_per_1000": 64
+    },
+    "idrid_test": {
+      "shipped_threshold": 0.295,
+      "shipped_refer_rate": 0.8932,
+      "shipped_missed_referable_per_1000": 39,
+      "three_way_refer_rate": 0.8641,
+      "three_way_retake_rate": 0.1456,
+      "three_way_missed_referable_per_1000": 39
+    },
+    "fdr26": {
+      "shipped_threshold": 0.295,
+      "shipped_refer_rate": 0.7486,
+      "shipped_missed_referable_per_1000": 50,
+      "three_way_refer_rate": 0.6637,
+      "three_way_retake_rate": 0.1948,
+      "three_way_missed_referable_per_1000": 74
+    },
+    "paraguay": {
+      "shipped_threshold": 0.295,
+      "shipped_refer_rate": 0.5247,
+      "shipped_missed_referable_per_1000": 43,
+      "three_way_refer_rate": 0.4871,
+      "three_way_retake_rate": 0.0696,
+      "three_way_missed_referable_per_1000": 56
+    }
+  },
+  "quality_gate": {
+    "fdr26": {
+      "n": 120,
+      "flagged_rate": 0.025
+    },
+    "paraguay": {
+      "n": 120,
+      "flagged_rate": 0.0
+    },
+    "idrid": {
+      "n": 81,
+      "flagged_rate": 0.0
+    }
+  },
+  "notes": {
+    "abstain": "a retake is counted as not yet referred, because the eye has not reached a clinician until a second photograph exists; the shipped arm refers at 0.295",
+    "not_done": "the trained ungradable class needs DDR's image archive, which is published as ten multi-gigabyte Drive chunks and is not reachable from this machine"
+  }
+}
