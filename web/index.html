@@ -56,14 +56,14 @@
       </div>
 
       <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Choose a retinal photograph">
-        <input type="file" id="fileInput" accept="image/*" hidden>
+        <input type="file" id="fileInput" accept="image/*" multiple hidden>
         <div class="dz-inner">
           <svg viewBox="0 0 24 24" class="dz-icon" aria-hidden="true">
             <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 16.5V19a1 1 0 001 1h14a1 1 0 001-1v-2.5"
                   fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
           <p class="dz-title" data-i18n="drop">Drop a fundus photograph</p>
-          <p class="dz-sub" data-i18n="dropsub">JPEG or PNG, any size</p>
+          <p class="dz-sub" data-i18n="dropsub">JPEG or PNG, any size. Drop several to screen a folder.</p>
         </div>
         <canvas id="sourceCanvas" hidden></canvas>
         <span class="scan" aria-hidden="true"></span>
@@ -74,13 +74,22 @@
         <div id="sampleStrip" class="sample-strip"></div>
       </div>
 
+      <div class="profile">
+        <div class="threshold-head">
+          <label class="label" for="cameraProfile" data-i18n="camProfile">Camera profile</label>
+          <span class="hint mono" id="profileTag"></span>
+        </div>
+        <select id="cameraProfile" class="select"></select>
+        <p class="note" id="profileNote"></p>
+      </div>
+
       <div class="threshold">
         <div class="threshold-head">
           <label class="label" for="threshold" data-i18n="threshold">Referral threshold</label>
-          <output id="thresholdOut" class="mono">0.30</output>
+          <output id="thresholdOut" class="mono">0.295</output>
         </div>
-        <input type="range" id="threshold" min="0.05" max="0.95" step="0.05" value="0.30" aria-label="Referral threshold">
-        <div class="ticks" aria-hidden="true"><span>0.05</span><span>0.50</span><span>0.95</span></div>
+        <input type="range" id="threshold" min="0.05" max="0.95" step="0.005" value="0.295" aria-label="Referral threshold">
+        <div class="ticks" aria-hidden="true"><span>0.05</span><span>0.295 shipped</span><span>0.95</span></div>
         <p class="note" id="thresholdNote" data-i18n="thresholdNote">Operating point chosen for 90% sensitivity on validation data.</p>
       </div>
     </article>
@@ -96,6 +105,33 @@
         <div class="empty-ring" aria-hidden="true"></div>
         <p data-i18n="empty1">No photograph yet.</p>
         <p class="muted" data-i18n="empty2">Pick a sample to see the grade, the confidence behind it, and the heat map.</p>
+      </div>
+
+      <div id="batch" class="batch" hidden>
+        <div class="batch-head">
+          <div class="batch-sum">
+            <span class="mono" id="batchCount">—</span>
+            <span class="note" id="batchSum"></span>
+          </div>
+          <div class="batch-actions">
+            <button class="ghost-btn" id="csvBtn" type="button" data-i18n="csv">Download CSV</button>
+            <button class="ghost-btn subtle" id="clearBtn" type="button" data-i18n="clear">Clear</button>
+          </div>
+        </div>
+        <div class="batch-scroll">
+          <table class="batch-table">
+            <thead><tr>
+              <th></th>
+              <th data-i18n="thFile">Photograph</th>
+              <th data-i18n="thGrade">Grade</th>
+              <th data-i18n="thProb">Referable</th>
+              <th data-i18n="thDecision">Decision</th>
+              <th data-i18n="thReport">Report</th>
+            </tr></thead>
+            <tbody id="batchBody"></tbody>
+          </table>
+        </div>
+        <p class="note" id="batchNote"></p>
       </div>
 
       <div id="result" class="result" hidden>

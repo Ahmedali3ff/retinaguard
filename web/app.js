@@ -44,6 +44,19 @@
       q_dark: 'This photograph is too dark to grade. Retake it with more illumination.',
       q_bright: 'This photograph is over-exposed, so the retina is washed out.',
       q_art: 'Bright reflections or artefacts cover too much of the image to grade it reliably.',
+      camProfile: 'Camera profile', camProfileTag: 'fitted threshold',
+      profDdr: (thr, s, sp, n) => `Measured on the held-out test set (${n} images): at ${thr}, ${s}% of referable eyes flagged and ${sp}% of healthy eyes cleared.`,
+      profExt: (n, thr, bs, bsp, xs, xsp) => `${n} images. On the untouched half: at the fitted ${thr}, ${bs}% of referable eyes flagged and ${bsp}% of healthy eyes cleared; at DDR's 0.295, ${xs}% and ${xsp}%.`,
+      profCurve: (thr, s, sp) => ` At the slider (${thr}) across all images: ${s}% flagged, ${sp}% cleared.`,
+      csv: 'Download CSV', clear: 'Clear',
+      thFile: 'Photograph', thGrade: 'Grade', thProb: 'Referable', thDecision: 'Decision', thReport: 'Report',
+      batchSum: (n, ref) => `${n} photographs screened, ${ref} referred`,
+      batchNote: 'Click a row to see that photograph\'s full reading and heat map. The CSV carries every column the table shows.',
+      batchEmpty: 'No photographs yet.',
+      batchLimit: (n) => `Reading the first ${n} photographs. Split larger folders into batches.`,
+      batchBusy: (i, n) => `reading ${i} of ${n}…`,
+      reportRow: 'report',
+      qualityShort: 'quality',
     },
     ar: {
       tagline: 'فحص الشبكية على جهازك', nocloud: 'بدون رفع · بدون سيرفر',
@@ -77,6 +90,19 @@
       q_dark: 'الصورة غامقة جدًا للتقييم. صوّرها بإضاءة أعلى.',
       q_bright: 'الصورة محروقة من الإضاءة، فالشبكية ضايعة.',
       q_art: 'انعكاسات أو تشويش لامع مغطّي جزء كبير من الصورة، فمينفعش نقيّمها بثقة.',
+      camProfile: 'بروفايل الكاميرا', camProfileTag: 'الحد المناسب',
+      profDdr: (thr, s, sp, n) => `متقاس على مجموعة الاختبار المحجوزة (${n} صورة): عند ${thr} اتلقط ${s}٪ من العيون المحتاجة إحالة، واتعدّى ${sp}٪ من العيون السليمة.`,
+      profExt: (n, thr, bs, bsp, xs, xsp) => `${n} صورة. على النص اللي ماتلمسش: عند الحد المناسب ${thr} اتلقط ${bs}٪ من العيون المحتاجة إحالة واتعدّى ${bsp}٪ من السليمة؛ وعند حد DDR ٠٫٢٩٥ كانوا ${xs}٪ و ${xsp}٪.`,
+      profCurve: (thr, s, sp) => ` وعند السلايدر (${thr}) على كل الصور: ${s}٪ اتلقطت و ${sp}٪ اتعدّت.`,
+      csv: 'نزّل CSV', clear: 'مسح',
+      thFile: 'الصورة', thGrade: 'التقييم', thProb: 'احتمال الإحالة', thDecision: 'القرار', thReport: 'التقرير',
+      batchSum: (n, ref) => `${n} صورة اتفحصت، ${ref} اتحوّلوا لدكتور`,
+      batchNote: 'اضغط على أي صف عشان تشوف قراءة الصورة دي كاملة وخريطة الحرارة. ملف الـ CSV فيه كل الأعمدة اللي في الجدول.',
+      batchEmpty: 'مفيش صور لسه.',
+      batchLimit: (n) => `هيقرأ أول ${n} صورة. قسّم المجلدات الكبيرة على دفعات.`,
+      batchBusy: (i, n) => `بيقرا ${i} من ${n}…`,
+      reportRow: 'تقرير',
+      qualityShort: 'الجودة',
     },
   };
 
@@ -91,8 +117,9 @@
     const b = document.getElementById('langBtn');
     if (b) b.textContent = lang === 'ar' ? 'EN' : 'ع';
     els.status.textContent = state.session ? t('ready') : t('loading');
-    if (state.card) { renderMetrics(); renderSamples(); }
+    if (state.card) { renderMetrics(); renderSamples(); renderProfiles(); }
     syncThreshold();
+    if (state.batch.length) renderBatch();
     if (state.last) render();
   }
   const MEAN = [0.485, 0.456, 0.406];
@@ -101,7 +128,9 @@
   const DISPLAY = 448;
   const CACHE_SIZE = 246;
 
-  const state = { session: null, card: null, head: null, ops: null, img: null, last: null };
+  const state = { session: null, card: null, head: null, profiles: null, profile: 'ddr',
+                  img: null, last: null, batch: [], sel: -1, busy: false };
+  const BATCH_MAX = 40;
 
   const $ = (id) => document.getElementById(id);
   const els = {
@@ -113,6 +142,9 @@
     metrics: $('metricsStrip'), foot: $('footStats'), dataText: $('dataText'), camNote: $('camNote'),
     quality: $('quality'), qualityText: $('qualityText'), readAnyway: $('readAnyway'),
     explain: $('explain'), reportBtn: $('reportBtn'),
+    profile: $('cameraProfile'), profileNote: $('profileNote'), profileTag: $('profileTag'),
+    batch: $('batch'), batchBody: $('batchBody'), batchCount: $('batchCount'),
+    batchSum: $('batchSum'), batchNote: $('batchNote'), csvBtn: $('csvBtn'), clearBtn: $('clearBtn'),
   };
 
   // ---------- model ----------
@@ -120,12 +152,12 @@
     ort.env.wasm.wasmPaths = new URL('vendor/', document.baseURI).href;
     ort.env.wasm.numThreads = 1;
     ort.env.wasm.simd = true;
-    const [card, head, ops] = await Promise.all([
+    const [card, head, profiles] = await Promise.all([
       fetch('model/model_card.json').then((r) => r.json()),
       fetch('model/head_weights.json').then((r) => r.json()),
-      fetch('model/operating_points.json').then((r) => r.json()),
+      fetch('model/camera_profiles.json').then((r) => r.json()),
     ]);
-    state.card = card; state.head = head; state.ops = ops;
+    state.card = card; state.head = head; state.profiles = profiles;
     state.session = await ort.InferenceSession.create('model/retinaguard.onnx', {
       executionProviders: ['wasm'], graphOptimizationLevel: 'all',
     });
@@ -133,7 +165,8 @@
     els.pill.classList.add('ready');
     renderMetrics();
     renderSamples();
-    syncThreshold();
+    renderProfiles();
+    chooseProfile(state.profile);
   }
 
   // ---------- preprocessing ----------
@@ -208,7 +241,7 @@
   }
 
   // ---------- inference ----------
-  async function run(img) {
+  async function infer(img) {
     const t0 = performance.now();
     const { tensor, display } = preprocess(img);
     const input = new ort.Tensor('float32', tensor, [1, 3, SIZE, SIZE]);
@@ -247,7 +280,11 @@
     const cmin = Math.min(...cam), cmax = Math.max(...cam);
     for (let i = 0; i < cam.length; i++) cam[i] = cmax > cmin ? (cam[i] - cmin) / (cmax - cmin) : 0;
 
-    state.last = { probs, cls, cam, H, W, display, ms, quality: assess(display) };
+    return { probs, cls, cam, H, W, display, ms, quality: assess(display) };
+  }
+
+  async function run(img) {
+    state.last = await infer(img);
     render();
   }
 
@@ -281,8 +318,8 @@
     els.verdict.classList.toggle('clear', !refer);
     els.verdictLabel.textContent = refer ? t('refer') : t('clear');
     els.verdictSub.textContent = refer
-      ? t('subRefer')(pRef.toFixed(3), thr.toFixed(2))
-      : t('subClear')(pRef.toFixed(3), thr.toFixed(2));
+      ? t('subRefer')(pRef.toFixed(3), thr.toFixed(3))
+      : t('subClear')(pRef.toFixed(3), thr.toFixed(3));
 
     els.gaugeNum.textContent = pRef.toFixed(2);
     const arc = 163;
@@ -352,18 +389,189 @@
   }
 
   // ---------- threshold + metrics ----------
+  function profile() {
+    if (!state.profiles) return null;
+    return state.profiles.profiles.find((p) => p.id === state.profile) || state.profiles.profiles[0];
+  }
+
+  function pointAt(curve, thr) {
+    let best = curve[0];
+    for (const p of curve) if (Math.abs(p.threshold - thr) < Math.abs(best.threshold - thr)) best = p;
+    return best;
+  }
+
+  // The slider always reads a measured curve: the selected camera's own, never an
+  // interpolation and never the training cohort's numbers under another camera's name.
   function syncThreshold() {
     const thr = parseFloat(els.threshold.value);
-    els.thresholdOut.textContent = thr.toFixed(2);
-    if (state.ops) {
-      let best = state.ops.curve[0];
-      for (const p of state.ops.curve) if (Math.abs(p.threshold - thr) < Math.abs(best.threshold - thr)) best = p;
-      els.thresholdNote.textContent = t('opPoint')(
-        (best.sensitivity * 100).toFixed(0),
-        (best.specificity * 100).toFixed(0),
-        (best.referred_fraction * 100).toFixed(0));
+    els.thresholdOut.textContent = thr.toFixed(3);
+    const pr = profile();
+    if (!pr) return;
+    const nf = new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-GB');
+    const pt = pointAt(pr.curve, thr);
+    const s = (pt.sensitivity * 100).toFixed(0), sp = (pt.specificity * 100).toFixed(0);
+    els.profileTag.textContent = `AUC ${pr.auc.toFixed(3)} · n ${nf.format(pr.n)}`;
+    if (pr.id === 'ddr') {
+      els.profileNote.textContent = t('profDdr')(thr.toFixed(3), s, sp, nf.format(pr.n));
+    } else {
+      const b = pr.recalibrated_result, x = pr.ddr_threshold_result;
+      els.profileNote.textContent = t('profExt')(
+        nf.format(pr.n), pr.fitted_threshold.toFixed(3),
+        (b.sensitivity * 100).toFixed(1), (b.specificity * 100).toFixed(1),
+        (x.sensitivity * 100).toFixed(1), (x.specificity * 100).toFixed(1))
+        + t('profCurve')(thr.toFixed(3), s, sp);
     }
     if (state.last) render();
+    if (state.batch.length) renderBatch();
+  }
+
+  function renderProfiles() {
+    if (!state.profiles) return;
+    els.profile.innerHTML = state.profiles.profiles
+      .map((p) => `<option value="${p.id}">${p.labels[lang] || p.labels.en}</option>`).join('');
+    els.profile.value = state.profile;
+  }
+
+  function chooseProfile(id) {
+    state.profile = id;
+    const pr = profile();
+    if (pr) els.threshold.value = String(pr.fitted_threshold);
+    syncThreshold();
+  }
+
+  // ---------- batch ----------
+  function thumbOf(img) {
+    const c = document.createElement('canvas');
+    c.width = 72; c.height = 72;
+    const b = discBox(img);
+    c.getContext('2d').drawImage(img, b.x, b.y, b.w, b.h, 0, 0, 72, 72);
+    return c.toDataURL('image/jpeg', 0.72);
+  }
+
+  async function runBatch(files) {
+    const list = [...files].filter((f) => f.type.startsWith('image/'));
+    if (!list.length) return;
+    if (state.batch.length && !state.batch.busy) { /* append to the current batch */ }
+    const take = list.slice(0, BATCH_MAX);
+    state.busy = true;
+    els.batchNote.textContent = list.length > BATCH_MAX ? t('batchLimit')(BATCH_MAX) : '';
+    if (!state.batch.length) els.batch.hidden = false;
+    let i = 0;
+    for (const file of take) {
+      i++;
+      els.batchSum.textContent = t('batchBusy')(i, take.length);
+      const entry = await readEntry(file);
+      if (entry) state.batch.push(entry);
+      renderBatch();
+    }
+    state.busy = false;
+    if (state.batch.length) selectRow(0);
+    renderBatch();
+  }
+
+  function readEntry(file) {
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = async () => {
+        URL.revokeObjectURL(url);
+        try {
+          const last = await infer(img);
+          resolve({ name: file.name, img, last, thumb: thumbOf(img) });
+        } catch (e) { console.error(e); resolve(null); }
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+      img.src = url;
+    });
+  }
+
+  function decisionOf(entry, thr) {
+    return entry.last.probs[2] + entry.last.probs[3] + entry.last.probs[4] >= thr;
+  }
+
+  function renderBatch() {
+    if (!state.batch.length) { els.batch.hidden = true; return; }
+    els.batch.hidden = false;
+    const thr = parseFloat(els.threshold.value);
+    const referred = state.batch.filter((e) => decisionOf(e, thr)).length;
+    els.batchCount.textContent = `${state.batch.length}`;
+    els.batchSum.textContent = state.busy ? els.batchSum.textContent : t('batchSum')(state.batch.length, referred);
+    els.batchBody.innerHTML = '';
+    state.batch.forEach((e, i) => {
+      const pRef = e.last.probs[2] + e.last.probs[3] + e.last.probs[4];
+      const refer = pRef >= thr;
+      const tr = document.createElement('tr');
+      tr.className = i === state.sel ? 'on' : '';
+      tr.innerHTML = `
+        <td class="thumb-cell"><img src="${e.thumb}" alt=""></td>
+        <td class="name-cell" title="${e.name}">${e.name}</td>
+        <td>${t('g' + e.last.cls)}${e.last.quality.ok ? '' : ` <span class="flag" title="${t(e.last.quality.reason)}">${t('qualityShort')}</span>`}</td>
+        <td class="mono">${pRef.toFixed(3)}</td>
+        <td><span class="chip ${refer ? 'refer' : 'clear'}">${refer ? t('refer') : t('clear')}</span></td>
+        <td><button class="mini" data-report="${i}" type="button">${t('reportRow')}</button></td>`;
+      tr.addEventListener('click', (ev) => {
+        if (ev.target.dataset.report !== undefined) return;
+        selectRow(i);
+      });
+      els.batchBody.appendChild(tr);
+    });
+    els.batchBody.querySelectorAll('button[data-report]').forEach((b) => {
+      b.addEventListener('click', () => { selectRow(Number(b.dataset.report)); downloadReport(); });
+    });
+  }
+
+  function selectRow(i) {
+    const e = state.batch[i];
+    if (!e) return;
+    state.sel = i;
+    state.override = false;
+    state.img = e.img;
+    state.last = e.last;
+    render();
+    renderBatch();
+  }
+
+  function batchCsv() {
+    const thr = parseFloat(els.threshold.value);
+    const head = ['image', 'grade', 'grade_label', 'p_referable',
+      'p_no_dr', 'p_mild', 'p_moderate', 'p_severe', 'p_proliferative',
+      'decision', 'threshold', 'quality', 'ms'];
+    const lines = [head.join(',')];
+    for (const e of state.batch) {
+      const p = e.last.probs;
+      const pRef = p[2] + p[3] + p[4];
+      const row = [
+        e.name, e.last.cls, GRADES[e.last.cls], pRef.toFixed(5),
+        ...p.map((v) => v.toFixed(5)),
+        pRef >= thr ? 'refer' : 'no referral', thr.toFixed(3),
+        e.last.quality.ok ? 'ok' : e.last.quality.reason, e.last.ms.toFixed(0),
+      ];
+      lines.push(row.map((v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v)).join(','));
+    }
+    const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `retinaguard-batch-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+
+  function clearBatch() {
+    state.batch = [];
+    state.sel = -1;
+    state.last = null;
+    state.img = null;
+    els.batch.hidden = true;
+    els.batchBody.innerHTML = '';
+    els.result.hidden = true;
+    els.empty.hidden = false;
+    const thumb = els.drop.querySelector('canvas.thumb');
+    if (thumb) {
+      const inner = document.createElement('div');
+      inner.className = 'dz-inner';
+      inner.innerHTML = `<p class="dz-title">${t('drop')}</p><p class="dz-sub">${t('dropsub')}</p>`;
+      thumb.replaceWith(inner);
+    }
   }
 
   function renderMetrics() {
@@ -411,8 +619,18 @@
     img.src = url;
   }
 
+  function loadFiles(files) {
+    const list = [...(files || [])].filter((f) => f.type.startsWith('image/'));
+    if (!list.length) return;
+    if (list.length === 1) return loadFile(list[0]);
+    els.file.value = '';
+    if (state.batch.length) clearBatch();
+    runBatch(list);
+  }
+
   function loadFile(file) {
     if (!file || !file.type.startsWith('image/')) return;
+    if (state.batch.length) clearBatch();
     state.override = false;
     const url = URL.createObjectURL(file);
     const img = new Image();
@@ -424,14 +642,14 @@
   els.drop.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); els.file.click(); }
   });
-  els.file.addEventListener('change', (e) => loadFile(e.target.files[0]));
+  els.file.addEventListener('change', (e) => loadFiles(e.target.files));
   ['dragenter', 'dragover'].forEach((ev) =>
     els.drop.addEventListener(ev, (e) => { e.preventDefault(); els.drop.classList.add('drag'); }));
   ['dragleave', 'drop'].forEach((ev) =>
     els.drop.addEventListener(ev, (e) => { e.preventDefault(); els.drop.classList.remove('drag'); }));
   els.drop.addEventListener('drop', (e) => {
-    const f = e.dataTransfer.files && e.dataTransfer.files[0];
-    if (f) loadFile(f);
+    const files = e.dataTransfer.files;
+    if (files && files.length) loadFiles(files);
   });
   window.addEventListener('paste', (e) => {
     const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/'));
@@ -445,6 +663,9 @@
     });
   });
   els.threshold.addEventListener('input', syncThreshold);
+  els.profile.addEventListener('change', () => chooseProfile(els.profile.value));
+  els.csvBtn.addEventListener('click', batchCsv);
+  els.clearBtn.addEventListener('click', clearBatch);
 
   // ---------- report ----------
   function reportHtml() {

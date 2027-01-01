@@ -712,3 +712,90 @@ html[dir="rtl"] .threshold-head { flex-direction: row; }
 @media (max-width: 640px) {
   html[dir="rtl"] .bar-row { grid-template-columns: 78px 1fr 44px; }
 }
+
+/* ---------- camera profile ---------- */
+.profile { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+.select {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--dim) 50%),
+                    linear-gradient(135deg, var(--dim) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 55%, calc(100% - 13px) 55%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+[dir="rtl"] .select { background-position: 18px 55%, 13px 55%; }
+.select:hover, .select:focus-visible { border-color: var(--accent); outline: none; }
+.select option { background: #0d1117; color: var(--text); }
+
+/* ---------- batch ---------- */
+.batch { margin-bottom: 22px; animation: fade .35s ease both; }
+.batch-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap; margin-bottom: 12px;
+}
+.batch-sum { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.batch-sum .mono {
+  font-size: 26px; font-weight: 600; letter-spacing: -.02em; color: var(--accent);
+}
+.batch-sum .note { margin: 0; }
+.batch-actions { display: flex; gap: 8px; }
+.ghost-btn.subtle { color: var(--dim); border-color: var(--line); }
+.batch-scroll {
+  max-height: 340px; overflow: auto;
+  border: 1px solid var(--line); border-radius: var(--r);
+  background: var(--panel-2);
+}
+.batch-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.batch-table thead th {
+  position: sticky; top: 0; z-index: 1; white-space: nowrap;
+  background: #0b0f14; text-align: left; font-weight: 500;
+  color: var(--dim); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase;
+  padding: 9px 10px; border-bottom: 1px solid var(--line);
+}
+[dir="rtl"] .batch-table thead th { text-align: right; }
+.batch-table tbody tr { cursor: pointer; border-bottom: 1px solid rgba(255,255,255,.045); }
+.batch-table tbody tr:last-child { border-bottom: 0; }
+.batch-table tbody tr:hover { background: rgba(255,255,255,.035); }
+.batch-table tbody tr.on { background: rgba(255, 178, 87, .08); box-shadow: inset 2px 0 0 var(--accent); }
+.batch-table { table-layout: fixed; }
+.batch-table td { padding: 7px 8px; vertical-align: middle; }
+.batch-table th:nth-child(1), .batch-table td:nth-child(1) { width: 44px; }
+.batch-table th:nth-child(3), .batch-table td:nth-child(3) { width: 84px; }
+.batch-table th:nth-child(4), .batch-table td:nth-child(4) { width: 84px; }
+.batch-table th:nth-child(6), .batch-table td:nth-child(6) { width: 60px; }
+.batch-table .thumb-cell { padding: 6px 2px 6px 8px; }
+.batch-table .thumb-cell img { width: 34px; height: 34px; border-radius: 50%; display: block; object-fit: cover; }
+.batch-table .name-cell {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text); font-family: var(--mono); font-size: 11.5px;
+}
+.chip {
+  display: inline-block; padding: 2px 8px; border-radius: 999px;
+  font-size: 10.5px; letter-spacing: .02em; white-space: nowrap;
+}
+.chip.refer { color: var(--refer); background: rgba(255, 106, 94, .13); }
+.chip.clear { color: var(--clear); background: rgba(75, 214, 163, .12); }
+.flag {
+  font-size: 9.5px; text-transform: uppercase; letter-spacing: .05em;
+  color: #f0d48a; border: 1px solid rgba(240, 212, 138, .35);
+  border-radius: 4px; padding: 1px 4px; vertical-align: 1px;
+}
+.mini {
+  background: none; border: 1px solid var(--line-strong); color: var(--muted);
+  border-radius: 7px; padding: 3px 9px; font: inherit; font-size: 11px; cursor: pointer;
+}
+.mini:hover { color: var(--text); border-color: var(--accent); }
+@media (max-width: 720px) {
+  .batch-table .name-cell { max-width: 110px; }
+  .batch-scroll { max-height: 300px; }
+}

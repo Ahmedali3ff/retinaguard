@@ -40,6 +40,12 @@ never seen, flag the ones a doctor should review, and explain itself on limited 
 - **Lets the threshold move**, and shows what moving it costs. The slider carries the real
   operating points measured on the held-out test set, so 0.30 tells you it refers 53% of
   eyes and catches 89% of the referable ones.
+- **Screens several photographs at once.** Drop a folder on the demo and it reads every
+  image in the tab, one row per photograph, and exports the table as CSV. Each row opens
+  that image's own reading and heat map, and each has its own one-page report.
+- **Shows what the threshold does on other cameras.** Pick a camera profile and the slider
+  reads that cohort's measured operating curve, not DDR's. The Morocco and Paraguay
+  profiles carry the numbers from the external runs below.
 - **Shows what it looked at.** The heat map is Grad-CAM on the last convolutional block,
   computed exactly from the linear head weights, with no backward pass.
 - **Runs where the photograph already is.** 3.7 MB, 0.92 M parameters, one CPU thread,
@@ -134,6 +140,48 @@ temperature and threshold carried over unchanged from DDR; `results/idrid_extern
 Ranking transfers across cameras; the operating point does not. On IDRiD the model refers
 far too many healthy eyes. For a triage tool that is the safe direction to fail, and it is
 the single most important limitation in this project (see below).
+
+**Per-camera recalibration, two external cohorts** (`src/evaluate_recalibration.py`)
+
+Ranking travels; the operating point travels on some cameras and not others, and the only
+way to know which is to measure it. The protocol is the same for both cohorts and for both
+runs: split the cohort in half, fit one threshold on half A for 90% sensitivity, then report
+half B once at DDR's shipped 0.295 and once at the fitted threshold. The model, its
+temperature and its weights are untouched. Only the decision moves.
+
+| cohort | n | AUC (95% CI) | fitted threshold | half B at 0.295, sens / spec | half B at the fitted threshold, sens / spec |
+|---|---|---|---|---|---|
+| FDR26, Morocco (`results/fdr26_recalibration.json`) | 2,777 | 0.870 (0.857 - 0.881) | 0.325 | 0.917 / 0.527 | **0.905 / 0.598** |
+| Paraguay (`results/paraguay_recalibration.json`) | 1,437 | 0.960 (0.951 - 0.968) | 0.275 | 0.928 / 0.858 | **0.931 / 0.835** |
+
+Two different answers, and both are worth having. On the Moroccan cameras the threshold was
+set too low: recalibration recovered seven points of specificity (0.527 to 0.598) for one
+point of sensitivity. On the Paraguayan cameras the shipped threshold was already close to
+right, and moving it to 0.275 bought nothing: specificity fell from 0.858 to 0.835 and
+sensitivity rose by 0.3 points. A recalibration step that helps on one cohort and does
+nothing on the next is exactly why this has to be measured per camera instead of assumed.
+
+Which published stage gets flagged, at each cohort's fitted threshold:
+
+| FDR26 stage | n | flagged | | Paraguay stage | n | flagged |
+|---|---|---|---|---|---|---|
+| none | 485 | 0.361 | | no DR | 711 | 0.155 |
+| mild | 630 | 0.483 | | mild NPDR | 6 | 0.333 |
+| moderate | 515 | 0.757 | | moderate NPDR | 110 | 0.700 |
+| severe | 592 | 0.941 | | severe NPDR | 210 | 0.962 |
+| proliferative | 555 | 0.996 | | very severe NPDR | 139 | 0.993 |
+| | | | | PDR | 116 | 0.862 |
+| | | | | advanced PDR | 145 | 0.986 |
+
+The weakness is in the same place on all three cohorts: the mild end. Half of FDR26's mild
+images are referred, which is the safe direction but it is not a reading anyone should trust.
+
+Caveats, stated plainly. FDR26's split is patient-level. Paraguay publishes no patient
+numbers, so its split is image-level and a photograph of the same eye can land in both
+halves; its 0.960 AUC may therefore be optimistic, and its AUC does not depend on the split
+while the fitted threshold does. Paraguay publishes seven stages, collapsed here to the same
+binary question (moderate NPDR or worse is referable, exactly as DDR's grade 2 is). Neither
+cohort was used to train, tune, calibrate or choose anything.
 
 **By capture source, on the held-out test set** (`results/finetuned_clean_by_source.json`,
 `src/evaluate_by_source.py`)
@@ -244,7 +292,8 @@ Everything happens client-side:
 - the heat map is `ReLU(sum_k w_{c,k} * A_k)` with `w` read from `web/model/head_weights.json`,
   which is exactly the Grad-CAM weight for a linear head;
 - the threshold slider shows the real operating-point trade-off, taken from the held-out
-  test set (`web/model/operating_points.json`), so the user sees what moving it costs.
+  test set (`web/model/camera_profiles.json`), so the user sees what moving it costs, and
+- picking another camera profile re-reads the curve measured on that cohort instead.
 
 **From the command line, on a folder of photographs.** No torch, no GPU, no network:
 
@@ -279,6 +328,27 @@ python src/evaluate_by_source.py         # results/finetuned_clean_by_source.jso
 python src/evaluate_external.py          # results/idrid_external_metrics.json
 python src/gradcam.py                    # results/gradcam_cases.csv + figures
 python src/export_onnx.py                # web/model/retinaguard.onnx + model card
+python src/export_camera_profiles.py     # web/model/camera_profiles.json, from the committed results
+```
+
+**Recheck an external number without downloading a dataset.** The prediction CSVs are
+committed, so the reported numbers recompute in a second from numpy alone, which is what CI
+does on every push:
+
+```bash
+python src/evaluate_recalibration.py --cohort fdr26 --predictions results/fdr26_predictions.csv \
+    --out /tmp/fdr26.json
+python src/evaluate_recalibration.py --cohort paraguay --predictions results/paraguay_predictions.csv \
+    --out /tmp/paraguay.json
+```
+
+To rerun the photographs themselves, download either release (both CC BY 4.0, no account and
+no agreement) into a folder of parquet parts and add `--data`:
+
+```bash
+# FDR26: Zenodo 10.5281/zenodo.23101200, mirrored at huggingface.co/datasets/dronefreak/FDR26-Diabetic-Retinopathy
+# Paraguay: Zenodo 10.5281/zenodo.4891308, mirrored at huggingface.co/datasets/dronefreak/Paraguay-Diabetic-Retinopathy
+python src/evaluate_recalibration.py --cohort fdr26 --data /path/to/fdr26 --predictions /tmp/p.csv
 ```
 
 `evaluate_by_source.py` and `screen.py` read only committed files and run in seconds; the
@@ -311,23 +381,27 @@ docs/       screenshots, model card, science-fair writeup and the read-aloud scr
 - **Capture source still moves the result.** Sensitivity at the shipped threshold is 0.95 on
   one source group and 0.62 on the other (table above).
 - **Image quality matters.** One of the false positives in `docs/gradcam.png` is a dark image
-  with a bright artefact; the model locked onto the artefact. No quality gate is implemented.
+  with a bright artefact; the model locked onto the artefact. The demo's quality gate is a
+  four-rule check on brightness, saturation and disc coverage, not a learned grader, so it
+  catches the obvious failures and nothing subtle.
 - **No patient IDs in DDR**, so patient-level leakage cannot be proven absent, only bounded
-  by the source-and-grade stratification described above.
+  by the source-and-grade stratification described above. Paraguay publishes no patient
+  numbers at all, so its external split is image-level.
 - **Only DR.** No macular oedema grading, no glaucoma, no other pathology.
-- **English only.** The demo interface has no Arabic yet.
+- **Two languages, not many.** The interface is English and Arabic; the model has never seen
+  Arabic-language anything, that part is only the interface.
 
 ## What I would do next
 
-1. Get patient-level identifiers or a second labelled cohort and prove leakage-free splits.
-2. Per-camera recalibration: fit the temperature and threshold on a small labelled sample
-   from each device, and show the sensitivity recover on IDRiD.
-3. A quality gate that rejects ungradable images instead of answering confidently.
-4. Train on the 1,151 "cannot grade" images as their own class, so the tool can say
+1. Get patient-level identifiers for the external cohorts, so their splits can be proven
+   leakage-free rather than only stratified.
+2. Fit the calibration temperature per camera as well as the threshold, and check whether
+   that fixes the specificity loss on the Moroccan cohort.
+3. Train on the 1,151 "cannot grade" images as their own class, so the tool can say
    "I cannot read this" rather than guessing.
-5. Distillation or a smaller backbone to see how far the size can drop without losing AUC,
+4. Distillation or a smaller backbone to see how far the size can drop without losing AUC,
    and a proper static-quantisation pass with a real calibration set.
-6. An Arabic interface for the demo, for the audience this is meant to serve.
+5. A third cohort from an Egyptian clinic, which is the population this is aimed at.
 
 ## Credit and licence
 
@@ -339,9 +413,18 @@ share-alike. The only dataset images in this repository are the four demonstrati
 photographs in `web/samples/`, included under that licence with the credit above; everything
 else is code, metrics and figures.
 
-External set: **IDRiD**, Porwal, Pachade and Kokare, *Indian Diabetic Retinopathy Image
-Dataset*, Data 3(3):25 (2018), [mdpi.com/2306-5729/3/3/25](https://www.mdpi.com/2306-5729/3/3/25),
-CC BY 4.0.
+External sets, all CC BY 4.0 and all used only for measurement, never for training or tuning:
+
+- **IDRiD**, Porwal, Pachade and Kokare, *Indian Diabetic Retinopathy Image Dataset*,
+  Data 3(3):25 (2018), [mdpi.com/2306-5729/3/3/25](https://www.mdpi.com/2306-5729/3/3/25).
+- **FDR26**, Oujda, Morocco, [doi:10.5281/zenodo.23101200](https://doi.org/10.5281/zenodo.23101200).
+- **Paraguay**, Castillo Benítez, Castro Matto, Mello Román, Vázquez Noguera, García-Torres,
+  Ayala, Pinto-Roa, Gardel-Sotomayor, Facon and Grillo, *Dataset from fundus images for the
+  study of diabetic retinopathy*, Data in Brief 36:107068 (2021),
+  [doi:10.1016/j.dib.2021.107068](https://doi.org/10.1016/j.dib.2021.107068), images at
+  [doi:10.5281/zenodo.4891308](https://doi.org/10.5281/zenodo.4891308).
+
+No dataset images are committed except the four demonstration photographs.
 
 Background references: [WHO blindness and vision impairment fact sheet](https://www.who.int/news-room/fact-sheets/detail/blindness-and-visual-impairment);
 Gulshan et al., *Development and validation of a deep learning algorithm for detection of

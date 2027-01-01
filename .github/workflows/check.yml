@@ -20,6 +20,25 @@ jobs:
         run: python src/check_model.py
       - name: The test set still reproduces the headline numbers
         run: python src/evaluate_by_source.py
+      - name: The external cohorts still reproduce their published numbers
+        run: |
+          python src/evaluate_recalibration.py --cohort fdr26 --predictions results/fdr26_predictions.csv --out /tmp/fdr26.json
+          python src/evaluate_recalibration.py --cohort paraguay --predictions results/paraguay_predictions.csv --out /tmp/paraguay.json
+          python - <<'EOF'
+          import json
+          for name in ("fdr26", "paraguay"):
+              got = json.load(open(f"/tmp/{name}.json"))
+              want = json.load(open(f"results/{name}_recalibration.json"))
+              for key, value in want.items():
+                  if got.get(key) != value:
+                      raise SystemExit(f"{name}.{key}: recomputed {got.get(key)} but the repo says {value}")
+          print("both external cohorts reproduce from the committed predictions")
+          EOF
+      - name: The demo's camera profiles match the measured results
+        run: |
+          python src/export_camera_profiles.py
+          git diff --exit-code web/model/camera_profiles.json || {
+            echo "camera_profiles.json is stale: run src/export_camera_profiles.py and commit it"; exit 1; }
       - name: The CLI reproduces the browser's recorded readings
         run: |
           python src/screen.py --images web/samples --out /tmp/readings.csv

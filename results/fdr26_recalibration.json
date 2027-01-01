@@ -1,11 +1,21 @@
 {
   "dataset": "FDR26 (Oujda, Morocco), 2,999 images / 1,918 patients, CC BY 4.0 (Zenodo 10.5281/zenodo.23101200)",
+  "cohort": "fdr26",
+  "place": "Oujda, Morocco",
+  "camera": "Topcon (see the dataset note)",
+  "doi": "10.5281/zenodo.23101200",
+  "licence": "CC BY 4.0",
   "protocol": "patient-level split of the model-naive cohort; threshold fitted on half A for 90% sensitivity, evaluated once on half B; model, temperature unchanged",
+  "label_mapping": "referable = moderate or worse, the five published grades",
   "n": 2777,
   "n_A": 1371,
   "n_B": 1406,
   "referable_rate": 0.5985,
   "auc_all": 0.8697,
+  "auc_ci95": [
+    0.8573,
+    0.8806
+  ],
   "auc_A": 0.8662,
   "auc_B": 0.8723,
   "ddr_threshold": 0.295,
@@ -53,5 +63,37 @@
     "specificity": 0.5375,
     "accuracy": 0.7666,
     "referred_fraction": 0.7389
-  }
+  },
+  "by_stage": [
+    {
+      "stage": "none",
+      "n": 485,
+      "referable": 0,
+      "flagged_at_threshold": 0.3608
+    },
+    {
+      "stage": "mild",
+      "n": 630,
+      "referable": 0,
+      "flagged_at_threshold": 0.4825
+    },
+    {
+      "stage": "moderate",
+      "n": 515,
+      "referable": 1,
+      "flagged_at_threshold": 0.7573
+    },
+    {
+      "stage": "severe",
+      "n": 592,
+      "referable": 1,
+      "flagged_at_threshold": 0.9409
+    },
+    {
+      "stage": "proliferative",
+      "n": 555,
+      "referable": 1,
+      "flagged_at_threshold": 0.9964
+    }
+  ]
 }

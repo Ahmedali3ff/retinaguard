@@ -1,0 +1,111 @@
+{
+  "dataset": "Paraguay (San Lorenzo, Paraguay), 1,437 images in seven stages, CC BY 4.0 (Zenodo 10.5281/zenodo.4891308)",
+  "cohort": "paraguay",
+  "place": "San Lorenzo, Paraguay",
+  "camera": "Zeiss Visucam 500",
+  "doi": "10.5281/zenodo.4891308",
+  "licence": "CC BY 4.0",
+  "protocol": "image-level split: the release publishes no patient numbers, so photographs of one patient cannot be kept together; threshold fitted on half A for 90% sensitivity, evaluated once on half B; model, temperature unchanged",
+  "label_mapping": "seven published stages collapsed to the same binary question: no_dr and mild_npdr are not referable, moderate_npdr and worse are",
+  "n": 1437,
+  "n_A": 729,
+  "n_B": 708,
+  "referable_rate": 0.501,
+  "auc_all": 0.9599,
+  "auc_ci95": [
+    0.9506,
+    0.9678
+  ],
+  "auc_A": 0.9517,
+  "auc_B": 0.9674,
+  "ddr_threshold": 0.295,
+  "threshold_fitted_on_A": 0.275,
+  "B_before": {
+    "threshold": 0.295,
+    "tp": 337,
+    "tn": 296,
+    "fp": 49,
+    "fn": 26,
+    "sensitivity": 0.9284,
+    "specificity": 0.858,
+    "accuracy": 0.8941,
+    "referred_fraction": 0.5452
+  },
+  "B_after": {
+    "threshold": 0.275,
+    "tp": 338,
+    "tn": 288,
+    "fp": 57,
+    "fn": 25,
+    "sensitivity": 0.9311,
+    "specificity": 0.8348,
+    "accuracy": 0.8842,
+    "referred_fraction": 0.5579
+  },
+  "A_before": {
+    "threshold": 0.295,
+    "tp": 321,
+    "tn": 325,
+    "fp": 47,
+    "fn": 36,
+    "sensitivity": 0.8992,
+    "specificity": 0.8737,
+    "accuracy": 0.8861,
+    "referred_fraction": 0.5048
+  },
+  "A_after": {
+    "threshold": 0.275,
+    "tp": 322,
+    "tn": 317,
+    "fp": 55,
+    "fn": 35,
+    "sensitivity": 0.902,
+    "specificity": 0.8522,
+    "accuracy": 0.8765,
+    "referred_fraction": 0.5171
+  },
+  "by_stage": [
+    {
+      "stage": "no DR",
+      "n": 711,
+      "referable": 0,
+      "flagged_at_threshold": 0.1547
+    },
+    {
+      "stage": "mild NPDR",
+      "n": 6,
+      "referable": 0,
+      "flagged_at_threshold": 0.3333
+    },
+    {
+      "stage": "moderate NPDR",
+      "n": 110,
+      "referable": 1,
+      "flagged_at_threshold": 0.7
+    },
+    {
+      "stage": "severe NPDR",
+      "n": 210,
+      "referable": 1,
+      "flagged_at_threshold": 0.9619
+    },
+    {
+      "stage": "very severe NPDR",
+      "n": 139,
+      "referable": 1,
+      "flagged_at_threshold": 0.9928
+    },
+    {
+      "stage": "PDR",
+      "n": 116,
+      "referable": 1,
+      "flagged_at_threshold": 0.8621
+    },
+    {
+      "stage": "advanced PDR",
+      "n": 145,
+      "referable": 1,
+      "flagged_at_threshold": 0.9862
+    }
+  ]
+}
