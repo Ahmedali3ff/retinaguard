@@ -1,0 +1,57 @@
+{
+  "dataset": "FDR26 (Oujda, Morocco), 2,999 images / 1,918 patients, CC BY 4.0 (Zenodo 10.5281/zenodo.23101200)",
+  "protocol": "patient-level split of the model-naive cohort; threshold fitted on half A for 90% sensitivity, evaluated once on half B; model, temperature unchanged",
+  "n": 2777,
+  "n_A": 1371,
+  "n_B": 1406,
+  "referable_rate": 0.5985,
+  "auc_all": 0.8697,
+  "auc_A": 0.8662,
+  "auc_B": 0.8723,
+  "ddr_threshold": 0.295,
+  "threshold_fitted_on_A": 0.325,
+  "B_before": {
+    "threshold": 0.295,
+    "tp": 731,
+    "tn": 321,
+    "fp": 288,
+    "fn": 66,
+    "sensitivity": 0.9172,
+    "specificity": 0.5271,
+    "accuracy": 0.7482,
+    "referred_fraction": 0.7248
+  },
+  "B_after": {
+    "threshold": 0.325,
+    "tp": 721,
+    "tn": 364,
+    "fp": 245,
+    "fn": 76,
+    "sensitivity": 0.9046,
+    "specificity": 0.5977,
+    "accuracy": 0.7717,
+    "referred_fraction": 0.6871
+  },
+  "A_before": {
+    "threshold": 0.295,
+    "tp": 793,
+    "tn": 239,
+    "fp": 267,
+    "fn": 72,
+    "sensitivity": 0.9168,
+    "specificity": 0.4723,
+    "accuracy": 0.7527,
+    "referred_fraction": 0.7732
+  },
+  "A_after": {
+    "threshold": 0.325,
+    "tp": 779,
+    "tn": 272,
+    "fp": 234,
+    "fn": 86,
+    "sensitivity": 0.9006,
+    "specificity": 0.5375,
+    "accuracy": 0.7666,
+    "referred_fraction": 0.7389
+  }
+}
