@@ -623,7 +623,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 6px rg
   .sample-strip { grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .sample span { font-size: 8px; left: 5px; right: 5px; bottom: 5px; }
   .verdict { flex-direction: column; align-items: flex-start; gap: 12px; }
-  .gauge { width: 92px; align-self: flex-end; margin-top: -46px; }
+  .gauge { width: 88px; align-self: flex-end; margin-top: -4px; }
   .bar-row { grid-template-columns: 78px 1fr 44px; font-size: 11px; }
   .explain-head { flex-wrap: wrap; }
   .viewer { max-height: none; }
