@@ -461,18 +461,33 @@
     const photo = src.toDataURL('image/jpeg', 0.9);
     const heat = heatCanvas(320).toDataURL('image/png');
 
+    const ar = lang === 'ar';
     const rows = GRADES.map((g, i) =>
-      `<tr><td>${g}</td><td class="n">${(probs[i] * 100).toFixed(1)}%</td></tr>`).join('');
-    const stamp = new Date().toLocaleString('en-GB', { timeZoneName: 'short' });
+      `<tr><td>${t('g' + i)}</td><td class="n">${(probs[i] * 100).toFixed(1)}%</td></tr>`).join('');
+    const stamp = new Date().toLocaleString(ar ? 'ar-EG' : 'en-GB', { timeZoneName: 'short' });
+    const T = {
+      title: ar ? 'قراءة RetinaGuard' : 'RetinaGuard reading',
+      onDevice: ar ? 'استنتاج على الجهاز' : 'on-device inference',
+      verdict: ar ? (refer ? 'إحالة لدكتور' : 'مفيش علامات إحالة') : (refer ? 'Refer to a clinician' : 'No referable signs'),
+      thr: ar
+        ? `احتمال الإحالة ${pRef.toFixed(3)} مقابل حد ${thr.toFixed(2)}`
+        : `referable probability ${pRef.toFixed(3)} against a threshold of ${thr.toFixed(2)}`,
+      capPhoto: ar ? 'الصورة، مقصوصة على قرص العين' : 'Photograph, cropped to the retinal disc',
+      capHeat: ar ? 'Grad-CAM لدرجة الإحالة' : 'Grad-CAM for the referable score',
+      warn: ar ? 'تحذير جودة الصورة: ' : 'Image quality warning: ',
+      meta: ar
+        ? 'الموديل: MobileNetV3-Small، ٠٫٩٢ مليون معامل، ملف ONNX بحجم ٣٫٧٣ ميجا، درجة حرارة معايرة ٠٫٦٦٣. AUC على مجموعة الاختبار المحجوزة ٠٫٩٢٠ من ١٨٧٨ صورة. ده نموذج بحثي ومش جهاز طبي: مفيش أي موافقة تنظيمية، وعمره ما اتقيّم على مرضى حقيقيين، ومتدرّب على مجموعة بيانات واحدة من بلد واحد. النتيجة العالية معناها إن العين محتاجة نظرة دكتور، مش تشخيص.'
+        : "Model: MobileNetV3-Small, 0.92 M parameters, 3.73 MB ONNX, calibration temperature 0.663. Held-out test AUC 0.920 on 1,878 images. This is a research prototype, not a medical device: no regulatory clearance, never evaluated on real patients, one training dataset from one country. A high score means it is worth a clinician looking, never a diagnosis.",
+    };
 
-    return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<title>RetinaGuard report</title>
+    return `<!DOCTYPE html><html lang="${lang}" dir="${ar ? 'rtl' : 'ltr'}"><head><meta charset="utf-8">
+<title>${T.title}</title>
 <style>
-  body{margin:0;padding:40px;background:#fff;color:#111;font:15px/1.55 -apple-system,system-ui,Segoe UI,Roboto,sans-serif}
+  body{margin:0;padding:40px;background:#fff;color:#111;font:15px/1.55 ${ar ? "'Noto Sans Arabic',Tahoma," : ''}-apple-system,system-ui,Segoe UI,Roboto,sans-serif}
   .wrap{max-width:760px;margin:0 auto}
   h1{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}
   .sub{color:#666;font-size:12.5px;margin-bottom:24px}
-  .verdict{border:1px solid #ddd;border-left:4px solid ${refer ? '#d64545' : '#1f9d6b'};padding:14px 16px;border-radius:6px;margin-bottom:22px}
+  .verdict{border:1px solid #ddd;border-${ar ? 'right' : 'left'}:4px solid ${refer ? '#d64545' : '#1f9d6b'};padding:14px 16px;border-radius:6px;margin-bottom:22px}
   .verdict b{font-size:19px;color:${refer ? '#d64545' : '#1f9d6b'}}
   .grid{display:flex;gap:18px;margin-bottom:22px}
   .grid figure{margin:0;flex:1}
@@ -480,26 +495,20 @@
   figcaption{font-size:11.5px;color:#666;margin-top:6px}
   table{border-collapse:collapse;width:100%;font-size:13.5px;margin-bottom:20px}
   td{padding:6px 0;border-bottom:1px solid #eee}
-  td.n{text-align:right;font-variant-numeric:tabular-nums;font-family:ui-monospace,Menlo,monospace}
+  td.n{text-align:${ar ? 'left' : 'right'};font-variant-numeric:tabular-nums;font-family:ui-monospace,Menlo,monospace;direction:ltr}
   .meta{font-size:12px;color:#555;border-top:1px solid #eee;padding-top:14px}
   .warn{background:#fff8e6;border:1px solid #f0d48a;padding:10px 12px;border-radius:6px;font-size:12.5px;margin-bottom:18px}
 </style></head><body><div class="wrap">
-<h1>RetinaGuard reading</h1>
-<div class="sub">${stamp} · on-device inference, ${ms.toFixed(0)} ms</div>
-${!quality.ok ? `<div class="warn">Image quality warning: ${quality.reason}</div>` : ''}
-<div class="verdict"><b>${refer ? 'Refer to a clinician' : 'No referable signs'}</b><br>
-referable probability ${pRef.toFixed(3)} against a threshold of ${thr.toFixed(2)}</div>
+<h1>${T.title}</h1>
+<div class="sub">${stamp} · ${T.onDevice}, ${ms.toFixed(0)} ms</div>
+${!quality.ok ? `<div class="warn">${T.warn}${t(quality.reason)}</div>` : ''}
+<div class="verdict"><b>${T.verdict}</b><br>${T.thr}</div>
 <div class="grid">
-  <figure><img src="${photo}" alt="retinal photograph"><figcaption>Photograph, cropped to the retinal disc</figcaption></figure>
-  <figure><img src="${heat}" alt="heat map"><figcaption>Grad-CAM for the referable score</figcaption></figure>
+  <figure><img src="${photo}" alt=""><figcaption>${T.capPhoto}</figcaption></figure>
+  <figure><img src="${heat}" alt=""><figcaption>${T.capHeat}</figcaption></figure>
 </div>
 <table>${rows}</table>
-<div class="meta">
-Model: MobileNetV3-Small, 0.92 M parameters, 3.73 MB ONNX, calibration temperature 0.663.
-Held-out test AUC 0.920 on 1,878 images. This is a research prototype, not a medical device:
-no regulatory clearance, never evaluated on real patients, one training dataset from one
-country. A high score means it is worth a clinician looking, never a diagnosis.
-</div>
+<div class="meta">${T.meta}</div>
 </div></body></html>`;
   }
 
