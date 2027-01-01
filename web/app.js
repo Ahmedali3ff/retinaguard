@@ -26,6 +26,8 @@
     gaugeNum: $('gaugeNum'), bars: $('gradeBars'), view: $('viewCanvas'), timing: $('timing'),
     threshold: $('threshold'), thresholdOut: $('thresholdOut'), thresholdNote: $('thresholdNote'),
     metrics: $('metricsStrip'), foot: $('footStats'), dataText: $('dataText'), camNote: $('camNote'),
+    quality: $('quality'), qualityText: $('qualityText'), readAnyway: $('readAnyway'),
+    explain: $('explain'), reportBtn: $('reportBtn'),
   };
 
   // ---------- model ----------
@@ -99,6 +101,27 @@
     return { tensor: out, display };
   }
 
+  // ---------- image quality gate ----------
+  // A cheap, explainable check on the cropped disc. It refuses the obvious failures
+  // (too dark, blown out, bright artefacts, disc missing) instead of scoring them.
+  function assess(display) {
+    const ctx = display.getContext('2d', { willReadFrequently: true });
+    const d = ctx.getImageData(0, 0, display.width, display.height).data;
+    let sum = 0, n = 0, sat = 0, dark = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      sum += l; n++;
+      if (l > 250) sat++;
+      if (l < 8) dark++;
+    }
+    const mean = sum / n, satF = sat / n, darkF = dark / n;
+    if (darkF > 0.30) return { ok: false, reason: 'The retinal disc is missing or cropped away. Use the full fundus photograph.' };
+    if (mean < 24) return { ok: false, reason: 'This photograph is too dark to grade. Retake it with more illumination.' };
+    if (mean > 215) return { ok: false, reason: 'This photograph is over-exposed, so the retina is washed out.' };
+    if (satF > 0.02) return { ok: false, reason: 'Bright reflections or artefacts cover too much of the image to grade it reliably.' };
+    return { ok: true, reason: '' };
+  }
+
   // ---------- inference ----------
   async function run(img) {
     const t0 = performance.now();
@@ -121,7 +144,14 @@
 
     const cls = probs.indexOf(Math.max(...probs));
     const cam = new Float32Array(H * W);
-    const w = state.head.W[cls];
+    // The caption promises the referable score, so the map uses the referable
+    // direction: the sum of the weights of the three referable grades. For a
+    // linear head that is exactly the gradient of their summed logits.
+    const w = new Array(C).fill(0);
+    for (let g = 2; g < 5; g++) {
+      const row = state.head.W[g];
+      for (let k = 0; k < C; k++) w[k] += row[k];
+    }
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         let acc = 0;
@@ -132,7 +162,7 @@
     const cmin = Math.min(...cam), cmax = Math.max(...cam);
     for (let i = 0; i < cam.length; i++) cam[i] = cmax > cmin ? (cam[i] - cmin) / (cmax - cmin) : 0;
 
-    state.last = { probs, cls, cam, H, W, display, ms };
+    state.last = { probs, cls, cam, H, W, display, ms, quality: assess(display) };
     render();
   }
 
@@ -155,6 +185,13 @@
     }
     els.empty.hidden = true;
     els.result.hidden = false;
+    const q = state.last.quality;
+    const blocked = !q.ok && !state.override;
+    els.quality.hidden = q.ok;
+    if (!q.ok) els.qualityText.textContent = q.reason;
+    els.verdict.hidden = blocked;
+    els.bars.hidden = blocked;
+    els.explain.hidden = blocked;
     els.verdict.classList.toggle('refer', refer);
     els.verdict.classList.toggle('clear', !refer);
     els.verdictLabel.textContent = refer ? 'Refer to a clinician' : 'No referable signs';
@@ -282,6 +319,7 @@
   }
 
   function loadUrl(url) {
+    state.override = false;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => { state.img = img; run(img); };
@@ -290,6 +328,7 @@
 
   function loadFile(file) {
     if (!file || !file.type.startsWith('image/')) return;
+    state.override = false;
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => { state.img = img; run(img); URL.revokeObjectURL(url); };
@@ -321,6 +360,76 @@
     });
   });
   els.threshold.addEventListener('input', syncThreshold);
+
+  // ---------- report ----------
+  function reportHtml() {
+    const { probs, ms, quality } = state.last;
+    const pRef = probs[2] + probs[3] + probs[4];
+    const thr = parseFloat(els.threshold.value);
+    const refer = pRef >= thr;
+
+    const src = document.createElement('canvas');
+    const s0 = 640;
+    src.width = s0; src.height = s0;
+    const b = discBox(state.img);
+    src.getContext('2d').drawImage(state.img, b.x, b.y, b.w, b.h, 0, 0, s0, s0);
+    const photo = src.toDataURL('image/jpeg', 0.9);
+    const heat = heatCanvas(320).toDataURL('image/png');
+
+    const rows = GRADES.map((g, i) =>
+      `<tr><td>${g}</td><td class="n">${(probs[i] * 100).toFixed(1)}%</td></tr>`).join('');
+    const stamp = new Date().toLocaleString('en-GB', { timeZoneName: 'short' });
+
+    return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>RetinaGuard report</title>
+<style>
+  body{margin:0;padding:40px;background:#fff;color:#111;font:15px/1.55 -apple-system,system-ui,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:760px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}
+  .sub{color:#666;font-size:12.5px;margin-bottom:24px}
+  .verdict{border:1px solid #ddd;border-left:4px solid ${refer ? '#d64545' : '#1f9d6b'};padding:14px 16px;border-radius:6px;margin-bottom:22px}
+  .verdict b{font-size:19px;color:${refer ? '#d64545' : '#1f9d6b'}}
+  .grid{display:flex;gap:18px;margin-bottom:22px}
+  .grid figure{margin:0;flex:1}
+  .grid img{width:100%;border-radius:6px;border:1px solid #e2e2e2;display:block}
+  figcaption{font-size:11.5px;color:#666;margin-top:6px}
+  table{border-collapse:collapse;width:100%;font-size:13.5px;margin-bottom:20px}
+  td{padding:6px 0;border-bottom:1px solid #eee}
+  td.n{text-align:right;font-variant-numeric:tabular-nums;font-family:ui-monospace,Menlo,monospace}
+  .meta{font-size:12px;color:#555;border-top:1px solid #eee;padding-top:14px}
+  .warn{background:#fff8e6;border:1px solid #f0d48a;padding:10px 12px;border-radius:6px;font-size:12.5px;margin-bottom:18px}
+</style></head><body><div class="wrap">
+<h1>RetinaGuard reading</h1>
+<div class="sub">${stamp} · on-device inference, ${ms.toFixed(0)} ms</div>
+${!quality.ok ? `<div class="warn">Image quality warning: ${quality.reason}</div>` : ''}
+<div class="verdict"><b>${refer ? 'Refer to a clinician' : 'No referable signs'}</b><br>
+referable probability ${pRef.toFixed(3)} against a threshold of ${thr.toFixed(2)}</div>
+<div class="grid">
+  <figure><img src="${photo}" alt="retinal photograph"><figcaption>Photograph, cropped to the retinal disc</figcaption></figure>
+  <figure><img src="${heat}" alt="heat map"><figcaption>Grad-CAM for the referable score</figcaption></figure>
+</div>
+<table>${rows}</table>
+<div class="meta">
+Model: MobileNetV3-Small, 0.92 M parameters, 3.73 MB ONNX, calibration temperature 0.663.
+Held-out test AUC 0.920 on 1,878 images. This is a research prototype, not a medical device:
+no regulatory clearance, never evaluated on real patients, one training dataset from one
+country. A high score means "worth a clinician's look", never a diagnosis.
+</div>
+</div></body></html>`;
+  }
+
+  function downloadReport() {
+    if (!state.last) return;
+    const blob = new Blob([reportHtml()], { type: 'text/html' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'retinaguard-report.html';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+
+  els.readAnyway.addEventListener('click', () => { state.override = true; render(); });
+  els.reportBtn.addEventListener('click', downloadReport);
 
   boot().catch((err) => {
     els.status.textContent = 'model failed to load';

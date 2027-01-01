@@ -4,107 +4,134 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RetinaGuard — diabetic retinopathy screening in the browser</title>
-<meta name="description" content="A 3.7 MB convolutional network that grades diabetic retinopathy from a retinal photograph and shows what it looked at. Runs entirely on your device.">
+<meta name="description" content="A 3.7 MB network that grades diabetic retinopathy from a retinal photograph, with a calibrated confidence and a heat map. Runs entirely on your device.">
+<meta name="theme-color" content="#07090c">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div class="grain"></div>
+<div class="glow" aria-hidden="true"></div>
+<div class="grid-lines" aria-hidden="true"></div>
 
-<header class="topbar">
-  <div class="wrap">
-    <div class="brand">
-      <svg viewBox="0 0 40 40" aria-hidden="true" class="mark">
-        <circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="1.6"/>
-        <circle cx="20" cy="20" r="10" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/>
-        <circle cx="20" cy="20" r="4.2" fill="currentColor" opacity=".9"/>
-        <path d="M2 20h6M32 20h6" stroke="currentColor" stroke-width="1.2" opacity=".5"/>
+<header class="bar">
+  <div class="shell bar-in">
+    <a class="brand" href="#top">
+      <svg viewBox="0 0 44 44" aria-hidden="true" class="mark">
+        <circle cx="22" cy="22" r="20" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".85"/>
+        <circle cx="22" cy="22" r="12.5" fill="none" stroke="currentColor" stroke-width="1" opacity=".45"/>
+        <circle cx="22" cy="22" r="4.6" fill="currentColor" opacity=".95"/>
+        <path d="M1 22h7M36 22h7" stroke="currentColor" stroke-width="1.1" opacity=".5"/>
       </svg>
-      <div>
-        <span class="wordmark">RetinaGuard</span>
-        <span class="wordsub">retinal screening, on device</span>
-      </div>
-    </div>
-    <div class="pills">
+      <span class="brand-text">
+        <b>RetinaGuard</b>
+        <i>retinal screening, on device</i>
+      </span>
+    </a>
+    <div class="bar-right">
       <span class="pill" id="modelPill"><i class="dot"></i><span id="modelStatus">loading model</span></span>
       <span class="pill ghost">no upload · no server</span>
     </div>
   </div>
 </header>
 
-<main class="wrap">
+<main id="top" class="shell">
 
   <section class="hero">
-    <h1>Read a retinal photograph for signs of diabetic retinopathy, and see where the model looked.</h1>
+    <p class="eyebrow">On-device diabetic retinopathy triage</p>
+    <h1>Read a retinal photograph<br>and see <em>where</em> the model looked.</h1>
     <p class="lede">
-      A MobileNetV3-Small network fine-tuned on 8,765 retinal images. Everything below runs in this
-      browser tab: no image leaves the device, no GPU, no server.
+      A MobileNetV3-Small network fine-tuned on 8,765 retinal images grades one photograph and
+      answers a single question: does this eye need a clinician? Everything below runs in this
+      tab. No GPU, no server, no image leaves the device.
     </p>
   </section>
 
-  <section class="grid">
+  <section class="workspace">
 
-    <div class="card input-card">
-      <div class="card-head">
-        <h2>1 · Photograph</h2>
-        <span class="hint">drag a file, paste, or pick a sample</span>
+    <article class="panel panel-input">
+      <div class="panel-head">
+        <span class="step">01</span>
+        <h2>Photograph</h2>
+        <span class="hint">drag, paste, or pick a sample</span>
       </div>
 
       <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Choose a retinal photograph">
         <input type="file" id="fileInput" accept="image/*" hidden>
         <div class="dz-inner">
-          <svg viewBox="0 0 24 24" class="dz-icon" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 16.5V19a1 1 0 001 1h14a1 1 0 001-1v-2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-          <p><strong>Drop a fundus image</strong><br><span class="muted">JPEG or PNG, any size</span></p>
+          <svg viewBox="0 0 24 24" class="dz-icon" aria-hidden="true">
+            <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 16.5V19a1 1 0 001 1h14a1 1 0 001-1v-2.5"
+                  fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <p class="dz-title">Drop a fundus photograph</p>
+          <p class="dz-sub">JPEG or PNG, any size</p>
         </div>
         <canvas id="sourceCanvas" hidden></canvas>
+        <span class="scan" aria-hidden="true"></span>
       </div>
 
       <div class="samples">
-        <span class="muted small">Samples from the held-out test set</span>
+        <span class="label">Samples from the held-out test set</span>
         <div id="sampleStrip" class="sample-strip"></div>
       </div>
 
-      <div class="controls">
-        <label class="row">
-          <span class="ctl-label">Referral threshold</span>
-          <input type="range" id="threshold" min="0.05" max="0.95" step="0.05" value="0.30">
-          <output id="thresholdOut">0.30</output>
-        </label>
-        <p class="small muted" id="thresholdNote">Operating point chosen for 90% sensitivity on validation data.</p>
+      <div class="threshold">
+        <div class="threshold-head">
+          <label class="label" for="threshold">Referral threshold</label>
+          <output id="thresholdOut" class="mono">0.30</output>
+        </div>
+        <input type="range" id="threshold" min="0.05" max="0.95" step="0.05" value="0.30" aria-label="Referral threshold">
+        <div class="ticks" aria-hidden="true"><span>0.05</span><span>0.50</span><span>0.95</span></div>
+        <p class="note" id="thresholdNote">Operating point chosen for 90% sensitivity on validation data.</p>
       </div>
-    </div>
+    </article>
 
-    <div class="card result-card">
-      <div class="card-head">
-        <h2>2 · Reading</h2>
-        <span class="hint" id="timing"></span>
+    <article class="panel panel-read">
+      <div class="panel-head">
+        <span class="step">02</span>
+        <h2>Reading</h2>
+        <span class="hint mono" id="timing"></span>
       </div>
 
       <div id="emptyState" class="empty">
-        <p>No image yet. Pick a sample to see a reading, the confidence behind it, and the heat map.</p>
+        <div class="empty-ring" aria-hidden="true"></div>
+        <p>No photograph yet.</p>
+        <p class="muted">Pick a sample to see the grade, the confidence behind it, and the heat map.</p>
       </div>
 
       <div id="result" class="result" hidden>
+        <div class="quality" id="quality" hidden>
+          <div class="quality-head">
+            <span class="quality-mark" aria-hidden="true">!</span>
+            <h3>Image quality</h3>
+          </div>
+          <p class="note" id="qualityText"></p>
+          <button class="ghost-btn" id="readAnyway" type="button">Read it anyway</button>
+        </div>
+
         <div class="verdict" id="verdict">
-          <div class="verdict-main">
+          <div class="verdict-copy">
             <span class="verdict-label" id="verdictLabel">—</span>
-            <span class="verdict-sub" id="verdictSub">—</span>
+            <span class="verdict-sub mono" id="verdictSub">—</span>
           </div>
           <div class="gauge" aria-hidden="true">
             <svg viewBox="0 0 120 68">
-              <path d="M8 62a52 52 0 01104 0" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="8" stroke-linecap="round"/>
-              <path id="gaugeArc" d="M8 62a52 52 0 01104 0" fill="none" stroke="var(--accent)" stroke-width="8"
+              <path d="M8 62a52 52 0 01104 0" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="7" stroke-linecap="round"/>
+              <path id="gaugeArc" d="M8 62a52 52 0 01104 0" fill="none" stroke="var(--accent)" stroke-width="7"
                     stroke-linecap="round" stroke-dasharray="163" stroke-dashoffset="163"/>
             </svg>
-            <span class="gauge-num" id="gaugeNum">—</span>
+            <span class="gauge-num mono" id="gaugeNum">—</span>
           </div>
         </div>
 
         <div class="bars" id="gradeBars"></div>
 
-        <div class="explain">
+        <div class="explain" id="explain">
           <div class="explain-head">
-            <h3>3 · What it looked at</h3>
+            <div>
+              <span class="step">03</span>
+              <h3>What it looked at</h3>
+            </div>
             <div class="seg" role="group" aria-label="Heat map display">
+              <span class="seg-thumb" aria-hidden="true"></span>
               <button data-view="image" class="on">Photo</button>
               <button data-view="blend">Overlay</button>
               <button data-view="heat">Heat map</button>
@@ -112,20 +139,27 @@
           </div>
           <div class="viewer">
             <canvas id="viewCanvas" width="320" height="320"></canvas>
-            <div class="viewer-tag" id="viewTag">Grad-CAM over the last convolutional layer</div>
+            <span class="viewer-tag mono" id="viewTag">Grad-CAM · referable score</span>
           </div>
-          <p class="small muted" id="camNote">
-            Warmer colour means the model's referable score depended more on that region.
+          <p class="note" id="camNote">
+            Warmer colour means the referable score depended more on that region.
           </p>
+          <div class="report-row">
+            <button class="ghost-btn" id="reportBtn" type="button">Download report</button>
+            <span class="note" id="reportNote">One file, with the photograph, the reading and the heat map.</span>
+          </div>
         </div>
       </div>
-    </div>
+    </article>
   </section>
 
   <section class="strip" id="metricsStrip"></section>
 
-  <section class="card about">
-    <h2>How it was measured</h2>
+  <section class="about">
+    <div class="about-head">
+      <h2>How it was measured</h2>
+      <p class="note">Every number on this page is written by the export step from a held-out test set, not typed by hand.</p>
+    </div>
     <div class="about-grid">
       <div>
         <h3>Data</h3>
@@ -134,17 +168,17 @@
       <div>
         <h3>Limits</h3>
         <p>
-          This is a school science-fair prototype, not a medical device. It was trained on one public
-          dataset from four hospitals in one country, it has never seen a real patient, and it cannot
-          detect other eye diseases. A high score means "worth a clinician's look", never a diagnosis.
+          This is a science-fair prototype, not a medical device. It was trained on one public
+          dataset from one country, it has never seen a real patient, and it cannot detect other
+          eye diseases. A high score means "worth a clinician's look", never a diagnosis.
         </p>
       </div>
     </div>
   </section>
 
   <footer class="foot">
-    <span>RetinaGuard · built with PyTorch, exported to ONNX, running on onnxruntime-web</span>
-    <span id="footStats"></span>
+    <span>RetinaGuard · PyTorch → ONNX → onnxruntime-web</span>
+    <span class="mono" id="footStats"></span>
   </footer>
 </main>
 
