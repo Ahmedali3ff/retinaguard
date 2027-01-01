@@ -352,11 +352,11 @@
 
   // ---------- threshold + metrics ----------
   function syncThreshold() {
-    const t = parseFloat(els.threshold.value);
-    els.thresholdOut.textContent = t.toFixed(2);
+    const thr = parseFloat(els.threshold.value);
+    els.thresholdOut.textContent = thr.toFixed(2);
     if (state.ops) {
       let best = state.ops.curve[0];
-      for (const p of state.ops.curve) if (Math.abs(p.threshold - t) < Math.abs(best.threshold - t)) best = p;
+      for (const p of state.ops.curve) if (Math.abs(p.threshold - thr) < Math.abs(best.threshold - thr)) best = p;
       els.thresholdNote.textContent = t('opPoint')(
         (best.sensitivity * 100).toFixed(0),
         (best.specificity * 100).toFixed(0),
