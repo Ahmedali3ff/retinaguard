@@ -1,0 +1,34 @@
+name: check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the runtime the demo and the CLI use
+        run: pip install numpy pillow onnx onnxruntime
+      - name: Every script compiles
+        run: python -m compileall -q src
+      - name: The exported model matches its card and the results
+        run: python src/check_model.py
+      - name: The test set still reproduces the headline numbers
+        run: python src/evaluate_by_source.py
+      - name: The CLI reproduces the browser's recorded readings
+        run: |
+          python src/screen.py --images web/samples --out /tmp/readings.csv
+          python - <<'EOF'
+          import csv, json
+          rec = {s["file"]: s["model_p_referable"] for s in json.load(open("web/samples/samples.json"))}
+          got = {r["image"]: float(r["p_referable"]) for r in csv.DictReader(open("/tmp/readings.csv"))}
+          for name, want in rec.items():
+              if abs(got[name] - want) > 0.01:
+                  raise SystemExit(f"{name}: CLI {got[name]} vs recorded {want}")
+          print("sample readings agree with the browser to within 0.01")
+          EOF

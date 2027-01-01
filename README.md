@@ -1,13 +1,27 @@
-# RetinaGuard
+<p align="center">
+  <img src="docs/banner.png" alt="RetinaGuard: on-device diabetic retinopathy triage" width="100%">
+</p>
 
-A retinal photograph goes in, a diabetic-retinopathy grade comes out with a calibrated
-confidence and a heat map showing which part of the image drove the answer. It runs in a
-browser tab on a CPU: no server, no GPU, no upload. The whole model is one 3.7 MB ONNX file.
+<p align="center">
+  <a href="https://github.com/Ahmedali3ff/retinaguard/actions/workflows/check.yml"><img alt="check" src="https://github.com/Ahmedali3ff/retinaguard/actions/workflows/check.yml/badge.svg"></a>
+  <a href="https://retinaguard-web.vercel.app"><img alt="live demo" src="https://img.shields.io/badge/demo-live-ffb257"></a>
+  <img alt="licence" src="https://img.shields.io/badge/licence-MIT-4bd6a3">
+  <img alt="model" src="https://img.shields.io/badge/model-0.92M%20params%20%C2%B7%203.73%20MB-8d96a3">
+  <img alt="test AUC" src="https://img.shields.io/badge/test%20AUC-0.920-8d96a3">
+</p>
 
-**Live demo: https://retinaguard-web.vercel.app** (pick one of the four sample photographs;
-nothing is uploaded and no account is needed)
+**A retinal photograph in, a referral decision out, with the heat map that explains it.** The
+whole model is one 3.7 MB ONNX file that runs in a browser tab on a CPU: no server, no GPU, no
+upload.
 
-![The demo](docs/demo.jpg)
+**[Open the live demo](https://retinaguard-web.vercel.app)** and pick one of the four sample
+photographs. Nothing is uploaded and no account is needed.
+
+<p align="center">
+  <img src="docs/demo.jpg" alt="The RetinaGuard demo: a retinal photograph on the left, the reading and the Grad-CAM heat map on the right" width="100%">
+  <br>
+  <sub>The demo on a held-out test image: referable probability 1.000, and the region that drove it.</sub>
+</p>
 
 Built for Egypt's 14th National Science and Engineering Fair. Research question: can a
 transfer-learned convolutional network spot diabetic retinopathy in retinal images it has
