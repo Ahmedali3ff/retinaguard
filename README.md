@@ -183,6 +183,44 @@ while the fitted threshold does. Paraguay publishes seven stages, collapsed here
 binary question (moderate NPDR or worse is referable, exactly as DDR's grade 2 is). Neither
 cohort was used to train, tune, calibrate or choose anything.
 
+**How many local photographs does a clinic need?** (`src/calibration_kit.py`, `results/calibration_kit.json`)
+
+Recalibration works, but a clinic will not label 1,400 eyes. This fits the 90%-sensitivity
+threshold on n local photographs and scores the rest of that cohort, 200 random draws per n,
+so the spread below is the sampling noise a real clinic would face.
+
+Sensitivity, median [2.5th - 97.5th percentile across draws], fitting on labels:
+
+| cohort | n=10 | n=20 | n=50 | n=100 | n=200 | fit on everything |
+|---|---|---|---|---|---|---|
+| DDR test | 0.87 [0.31-0.99] | 0.87 [0.62-0.99] | 0.88 [0.73-0.98] | 0.90 [0.79-0.96] | 0.91 [0.83-0.96] | 0.90 |
+| FDR26 | 0.88 [0.59-1.00] | 0.87 [0.62-0.99] | 0.90 [0.76-0.97] | 0.90 [0.80-0.96] | 0.90 [0.85-0.95] | 0.90 |
+| Paraguay | 0.86 [0.43-0.99] | 0.86 [0.62-0.99] | 0.90 [0.74-0.98] | 0.90 [0.80-0.96] | 0.90 [0.81-0.95] | 0.90 |
+| IDRiD | 0.89 [0.45-1.00] | 0.88 [0.62-1.00] | 0.90 [0.73-1.00] | — | — | 0.91 |
+
+**Fifty labelled photographs is the practical floor.** At ten, the sensitivity you get is a
+lottery: the interval runs from 0.31 to 0.99 on DDR. At fifty the median is already the
+target and the interval is ±0.12; by two hundred it is ±0.06. Nothing is gained by going
+past a few hundred, which is the point: the expensive part of per-camera calibration is
+getting any local labels at all, not getting many.
+
+A clinic with no labels at all can still fit, by setting the threshold so the local
+photographs are referred at the rate the training cohort refers (0.588). It works, and it
+buys specificity with sensitivity:
+
+| cohort | labelled, n=100 (sens / spec) | label-free, n=100 (sens / spec) |
+|---|---|---|
+| FDR26 | 0.90 / 0.57 | 0.81 / 0.76 |
+| Paraguay | 0.90 / 0.89 | 0.94 / 0.78 |
+
+PPV and NPV are recomputed at the local prevalence rather than carried over from DDR, where
+44.9% of the test set is referable and no clinic looks like that. At a clinic prevalence of
+30%, PPV at n=200 is 0.61 on DDR, 0.47 on FDR26, 0.80 on Paraguay: the same model, the same
+threshold rule, and a positive result that means something different on each camera.
+
+Messidor-2 is not in the table. It is released on request to ADCIS, so using it would mean
+accepting its terms, which is not mine to accept.
+
 **Three answers instead of one: refer, rescreen, retake** (`src/three_way.py`, `results/three_way.json`)
 
 A screening tool that can only say yes or no has to answer on a photograph it cannot read.
@@ -424,6 +462,12 @@ python src/evaluate_external.py          # results/idrid_external_metrics.json
 python src/gradcam.py                    # results/gradcam_cases.csv + figures
 python src/export_onnx.py                # web/model/retinaguard.onnx + model card
 python src/export_camera_profiles.py     # web/model/camera_profiles.json, from the committed results
+```
+
+**Recheck the calibration curve.** Committed predictions only, a few seconds:
+
+```bash
+python src/calibration_kit.py --out /tmp/calibration_kit.json
 ```
 
 **Recheck the three-way rule.** It reads committed predictions only, so it runs without any
