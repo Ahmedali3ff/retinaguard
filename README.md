@@ -4,6 +4,9 @@ A retinal photograph goes in, a diabetic-retinopathy grade comes out with a cali
 confidence and a heat map showing which part of the image drove the answer. It runs in a
 browser tab on a CPU: no server, no GPU, no upload. The whole model is one 3.7 MB ONNX file.
 
+**Live demo: https://retinaguard-web.vercel.app** (pick one of the four sample photographs;
+nothing is uploaded and no account is needed)
+
 ![The demo](docs/demo.jpg)
 
 Built for Egypt's 14th National Science and Engineering Fair. Research question: can a
@@ -12,25 +15,85 @@ never seen, flag the ones a doctor should review, and explain itself on limited 
 
 ---
 
+## What it does
+
+- **Grades the photograph** on the international five-step scale, No DR, Mild, Moderate,
+  Severe, Proliferative, and turns that into one triage question: does this eye need a
+  clinician?
+- **Gives a calibrated probability**, not a bare label. A single temperature fitted on
+  validation data brings the top-label expected calibration error to 0.024, so a 0.8 means
+  roughly 80 times out of 100.
+- **Lets the threshold move**, and shows what moving it costs. The slider carries the real
+  operating points measured on the held-out test set, so 0.30 tells you it refers 53% of
+  eyes and catches 89% of the referable ones.
+- **Shows what it looked at.** The heat map is Grad-CAM on the last convolutional block,
+  computed exactly from the linear head weights, with no backward pass.
+- **Runs where the photograph already is.** 3.7 MB, 0.92 M parameters, one CPU thread,
+  about 1.5 ms of model time natively and 31 to 75 ms end to end in the browser tab.
+- **Screens a folder from the command line.** `src/screen.py` runs the same model and the
+  same preprocessing offline and writes one CSV row per image, for a clinic with a folder of
+  photographs and no browser.
+- **Reports what it cannot do.** Per-grade sensitivities, the external cohort where the
+  operating point does not transfer, and the split that had to be rebuilt are all in the
+  results below.
+
+---
+
+## Why this exists
+
+Diabetic retinopathy is the leading cause of blindness in working-age adults, and it is
+treatable when it is caught early: the World Health Organization lists early detection and
+timely treatment for DR as crucial to avoiding irreversible vision loss, and counts
+3.9 million people whose distance vision is impaired or lost to it
+([WHO fact sheet, 2026](https://www.who.int/news-room/fact-sheets/detail/blindness-and-visual-impairment)).
+
+The screening bottleneck is not the camera, it is the grader. Someone has to look at every
+photograph, and there are far fewer graders than people with diabetes. Deep learning
+answered that in the research literature a decade ago: Gulshan and colleagues reported an
+AUC of 0.991 on EyePACS-1 and 0.990 on Messidor-2 for referable DR, with 90.3% sensitivity
+at 98.1% specificity ([JAMA 2016](https://pubmed.ncbi.nlm.nih.gov/27898976)). One autonomous
+system went through a prospective primary-care trial at 87.2% sensitivity and 90.7%
+specificity and became the first FDA-authorized autonomous AI for this task
+([npj Digital Medicine 2018](https://www.nature.com/articles/s41746-018-0040-6)).
+
+Those numbers come with assumptions: a GPU somewhere, a curated multi-site training set, and
+a regulatory pathway. Three things are missing for the setting this project is aimed at, and
+they are what the work below is about.
+
+1. **A benchmark split you can trust.** The usual public benchmark, DDR, ships its own
+   train/test split, and that split leaks capture source: filenames reveal two capture
+   groups, and one of them sits at grade 0 or 1 in train and validation while being 34%
+   referable in test. A model trained on it learns the shortcut. This project rebuilds the
+   split, stratified on source group and grade, and commits it, so a number here means
+   something.
+2. **Hardware that is already in the room.** A model that needs a GPU does not reach a
+   clinic with a laptop. This one is 0.92 M parameters and runs inside a browser tab.
+3. **Honest reporting.** Ranking transfers across cameras, the operating point does not, and
+   the middle grades are weak. Those results are below, unrounded.
+
+---
+
 ## Results
 
 All numbers below are measured, saved to `results/*.json` by the scripts in `src/`, and
-produced from a single pass over a held-out test set that was not used for any choice.
+produced from a single pass over a held-out test set that was not used for any choice. Each
+figure in this section can be recomputed from the committed prediction CSVs with numpy
+alone.
 
 **Held-out test set, 1,878 images (never seen during training or tuning)**
 
 | metric | value | 95% CI |
 |---|---|---|
-| Referable-DR AUC | **0.920** | 0.908 – 0.933 |
-| Sensitivity (at 0.5) | 0.806 | 0.779 – 0.833 |
-| Specificity (at 0.5) | 0.873 | 0.854 – 0.892 |
-| Sensitivity (at the 0.295 operating point chosen on validation for 90% sensitivity) | 0.895 | — |
-| Specificity at that point | 0.768 | — |
-| Accuracy at that point | 0.825 | — |
+| Referable-DR AUC | **0.920** | 0.908 - 0.933 |
+| Sensitivity (at 0.5) | 0.806 | 0.779 - 0.833 |
+| Specificity (at 0.5) | 0.873 | 0.854 - 0.892 |
+| Sensitivity at the shipped threshold (0.295, chosen on validation for 90% sensitivity) | 0.895 | 0.872 - 0.914 |
+| Specificity at that threshold | 0.768 | — |
+| Accuracy at that threshold | 0.825 | — |
 | 5-grade accuracy | 0.746 | — |
 | Quadratic weighted kappa | 0.772 | — |
 | PPV / NPV (at 0.5) | 0.839 / 0.846 | — |
-| Expected calibration error (top label, after temperature scaling) | 0.024 | — |
+| Expected calibration error (top label, after temperature scaling, 10 bins) | 0.024 | — |
 
 Confusion matrix, 5 grades, test set (rows = true, columns = predicted):
 
@@ -46,27 +109,39 @@ Per-grade sensitivity tells the honest story: No DR 0.77, Mild 0.07, Moderate 0.
 Severe 0.39, Proliferative 0.72. The model is reliable at the two ends of the scale and
 weak in the middle, which is exactly where human graders also disagree most.
 
-**External validation, IDRiD (different country, different cameras, never trained on,
-temperature and threshold carried over unchanged from DDR)**
+**External validation, IDRiD** (different country, different cameras, never trained on,
+temperature and threshold carried over unchanged from DDR; `results/idrid_external_metrics.json`)
 
 | set | n | AUC | sensitivity | specificity |
 |---|---|---|---|---|
-| IDRiD official test | 103 | 0.852 (CI 0.767 – 0.930) | 0.906 | 0.385 |
+| IDRiD official test | 103 | 0.852 (CI 0.767 - 0.930) | 0.906 | 0.385 |
 | IDRiD remaining | 413 | 0.954 | 0.942 | 0.604 |
 
 Ranking transfers across cameras; the operating point does not. On IDRiD the model refers
 far too many healthy eyes. For a triage tool that is the safe direction to fail, and it is
 the single most important limitation in this project (see below).
 
+**By capture source, on the held-out test set** (`results/finetuned_clean_by_source.json`,
+`src/evaluate_by_source.py`)
+
+| source | n | referable rate | AUC | sensitivity at 0.295 | specificity at 0.295 |
+|---|---|---|---|---|---|
+| A (`NNN-NNNN-NNN.jpg`) | 1,066 | 0.652 | 0.899 | 0.953 | 0.569 |
+| B (capture timestamp) | 812 | 0.184 | 0.860 | 0.624 | 0.879 |
+
+The averaged 0.895 sensitivity hides a 0.953 / 0.624 split. The model is much better on the
+capture group it saw more referable examples from, which is the same mechanism the split
+audit found, only smaller. Any real deployment should be reported this way.
+
 **Cost**
 
 | | |
 |---|---|
 | Model file | 3.73 MB (fp32 ONNX, single file) |
-| Parameters | 1.5 M (MobileNetV3-Small) |
-| Inference, 1 CPU thread, native ONNX Runtime | 1.5 ms per image |
-| Inference in the browser (WASM, headless Chromium on one core) | 30–75 ms end to end |
-| Training | ~140 s per epoch on one CPU core, 5 epochs |
+| Parameters | 0.92 M (MobileNetV3-Small backbone with the original classifier replaced by one linear layer) |
+| Inference, 1 CPU thread, native ONNX Runtime | 1.5 to 2 ms of model time per image |
+| Inference in the browser (WASM, one core) | 31 to 75 ms end to end, preprocessing included |
+| Training | about 108 s per epoch on one CPU core, 5 epochs, roughly 9 minutes |
 
 ---
 
@@ -76,8 +151,8 @@ This is the finding I would most want a judge to ask about.
 
 The DDR release ships its own train/validation/test split. Using it, the model scored 0.94
 AUC on validation and 0.83 on test. That gap was not overfitting. DDR filenames come in two
-forms: patient-style IDs (`007-0004-000.jpg`) and capture timestamps (`20170413102628830.jpg`).
-Grouping by that, the released split looks like this:
+forms, patient-style IDs (`007-0004-000.jpg`) and capture timestamps
+(`20170413102628830.jpg`), and grouping by that, the released split looks like this:
 
 | split | ID-style n | referable | timestamp n | referable |
 |---|---|---|---|---|
@@ -88,7 +163,9 @@ Grouping by that, the released split looks like this:
 Every timestamp-named image in train and validation is grade 0 or 1, while the same group is
 34% referable in test. A model trained on that split learns "this look means no DR" and
 collapses on the test set (sensitivity 0.37 on that group versus 0.88 on the other). The
-0.83 AUC was an artefact of the split, not a property of the model.
+0.83 AUC was an artefact of the split, not a property of the model. These counts come from
+the split audit in `src/resplit.py`, which reads DDR's released directory layout; rerun
+`python src/prepare_data.py` then `python src/resplit.py` on a DDR copy to reproduce them.
 
 So this project rebuilds the split: stratified on (capture-source group, grade), fixed seed
 42, 70/15/15. Every split now has the same referable rate, 0.449, and the same rate inside
@@ -105,38 +182,40 @@ with DDR by construction.
 
 ## Method
 
-1. **Data.** DDR (OIA-DDR), 13,673 labelled images from 9,598 patients, four hospitals in
-   China. 1,151 images labelled grade 5 ("cannot grade") are excluded because they carry no
-   usable ground truth, leaving 12,522. Licence CC BY-NC-SA 4.0; see Credit below.
+1. **Data.** DDR (OIA-DDR): 13,673 fundus images from 9,598 patients, graded into six
+   classes by seven graders ([Li et al., Information Sciences 2019](https://doi.org/10.1016/j.ins.2019.06.011)).
+   1,151 images labelled grade 5 ("cannot grade") are excluded because they carry no usable
+   ground truth, leaving 12,522. Licence CC BY-NC-SA 4.0; see Credit below.
 2. **Preprocessing.** Crop the black margin around the illuminated retinal disc (threshold
    on luminance, bounding box, small pad), resize to 288 px, then 246 px and centre-crop to
    224 px for the network. No CLAHE, no colour normalisation: kept deliberately plain so the
-   pipeline is easy to inspect.
+   pipeline is easy to inspect. The browser and `src/screen.py` implement the same steps.
 3. **Model.** MobileNetV3-Small, ImageNet weights, fine-tuned end to end; a single linear
    layer on the globally pooled 576-d feature vector. Batch norm kept in eval mode because a
    batch of 24 on one CPU core is too small to re-estimate running statistics safely.
 4. **Training.** Class-weighted cross-entropy (inverse-frequency, square-root damped), label
-   smoothing 0.05, AdamW with a 10× higher learning rate on the head, cosine schedule,
-   gradient clipping. Augmentation: random resized crop (0.82–1.0), horizontal flip, ±15°
-   rotation, brightness/contrast/saturation jitter.
+   smoothing 0.05, AdamW with a 10x higher learning rate on the head, cosine schedule,
+   gradient clipping. Augmentation: random resized crop (0.82-1.0), horizontal flip, plus or
+   minus 15 degrees rotation, brightness, contrast and saturation jitter.
 5. **Calibration.** A single temperature fitted on validation logits by minimising NLL
    (T = 0.663) cuts the top-label expected calibration error to 0.024.
-6. **Decision.** "Referable" means grade ≥ 2 (moderate or worse). The shipped threshold
-   (0.295) is the highest threshold on validation that still reaches 90% sensitivity.
-7. **Explanation.** Grad-CAM on the last convolutional block, explaining the referable score
-   (log-sum-exp over moderate/severe/proliferative). Because the head is linear on pooled
-   features, the Grad-CAM weights are the classifier weights themselves, so the browser can
-   compute the same map exactly, without a backward pass.
+6. **Decision.** "Referable" means grade 2 or worse. The shipped threshold (0.295) is the
+   highest threshold on validation that still reaches 90% sensitivity.
+7. **Explanation.** Grad-CAM on the last convolutional block. Because the head is linear on
+   pooled features, the Grad-CAM weights are the classifier weights themselves, so the
+   browser computes the same map exactly, without a backward pass. The demo draws the map
+   for the predicted grade.
 
 A frozen-backbone baseline is included for comparison: 0.917 test AUC, 0.763 kappa. Fine-tuning
 adds about 3 AUC points and 9 kappa points on this compute budget. Int8 quantisation was tried
-and rejected: it cut test AUC from 0.920 to 0.611, recorded in `results/int8_test_metrics.json`.
+and rejected: it cut test AUC from 0.920 to 0.611 and sensitivity at the shipped threshold to
+0.07, recorded in `results/int8_test_metrics.json`.
 
 ---
 
-## The demo
+## Run it
 
-`web/` is a static site. Open `web/index.html` through any static server:
+**In the browser.** Open the live demo, or serve the folder locally:
 
 ```bash
 cd web && python3 -m http.server 8000   # then open http://localhost:8000
@@ -147,40 +226,54 @@ Everything happens client-side:
 - the ONNX model (3.7 MB) and its 11 MB WASM runtime are served from `web/vendor/`, so the
   page works with no network after the first load;
 - the same preprocessing runs in JavaScript (disc crop, resize, crop, ImageNet normalise);
-- the model returns two tensors in one forward pass: the 7×7 feature map and the 5 logits;
-- the heat map is `ReLU(Σ_k w_{c,k} · A_k)` with `w` read from `web/model/head_weights.json`,
+- the model returns two tensors in one forward pass: the 7x7 feature map and the 5 logits;
+- the heat map is `ReLU(sum_k w_{c,k} * A_k)` with `w` read from `web/model/head_weights.json`,
   which is exactly the Grad-CAM weight for a linear head;
 - the threshold slider shows the real operating-point trade-off, taken from the held-out
   test set (`web/model/operating_points.json`), so the user sees what moving it costs.
 
-Screenshots of the running page: `docs/demo.jpg`, `results/figures/web_result.jpg`,
-`results/figures/web_clear.jpg`.
-
----
-
-## Reproducing
+**From the command line, on a folder of photographs.** No torch, no GPU, no network:
 
 ```bash
-pip install -r requirements.txt          # torch, torchvision, numpy, pillow, scikit-learn, onnx, onnxruntime
+pip install numpy pillow onnxruntime
+python src/screen.py --images web/samples --out readings.csv
+```
+
+```
+proliferative.jpg                Proliferative  referable=1.000 REFER         85 ms
+moderate.jpg                     Proliferative  referable=0.999 REFER         96 ms
+mild.jpg                         No DR          referable=0.029 no referral  198 ms
+no_dr.jpg                        No DR          referable=0.009 no referral   83 ms
+```
+
+Those four readings agree with the values recorded for the same files by the browser demo
+(`web/samples/samples.json`) to within 0.002 on the referable probability.
+
+**Reproduce the training.** Every step writes the file named beside it.
+
+```bash
+pip install -r requirements.txt          # torch, torchvision, numpy, pillow, scikit-learn, onnx, onnxruntime, onnxscript
 # 1. get the data: DDR from https://github.com/nkicsl/DDR-dataset (Google Drive link, CC BY-NC-SA 4.0)
-python src/prepare_data.py               # manifests (needs DDR_GRADING env var pointing at DR_grading/)
+python src/prepare_data.py               # data/ddr_manifest.csv (needs DDR_GRADING pointing at DR_grading/)
 python src/cache_images.py --out /tmp/rgcache/ddr
-python src/resplit.py                    # clean, stratified split + duplicate check
-python src/extract_features.py --split train --from-originals     # frozen-feature baseline
-python src/train_head.py                 # head on frozen features
+python src/resplit.py                    # data/ddr_split_clean.csv
+python src/extract_features.py --split train --from-originals   # frozen-feature shards
+python src/train_head.py                 # results/ddr_clean_frozen_metrics.json
 python src/finetune.py --epochs 6 --ckpt /tmp/rgfinetune_clean/state.pt
-python src/evaluate_finetuned.py         # test-set numbers -> results/
-python src/evaluate_external.py          # IDRiD external numbers
-python src/gradcam.py                    # heat-map figures
+python src/evaluate_finetuned.py         # results/finetuned_clean_metrics.json + predictions
+python src/evaluate_by_source.py         # results/finetuned_clean_by_source.json
+python src/evaluate_external.py          # results/idrid_external_metrics.json
+python src/gradcam.py                    # results/gradcam_cases.csv + figures
 python src/export_onnx.py                # web/model/retinaguard.onnx + model card
 ```
 
-Every script writes a JSON or CSV into `results/`; the README numbers come from those files.
+`evaluate_by_source.py` and `screen.py` read only committed files and run in seconds; the
+rest need the DDR images and a CPU.
 
 ## Repository layout
 
 ```
-src/        data prep, split, features, training, evaluation, Grad-CAM, ONNX export
+src/        data prep, split, features, training, evaluation, Grad-CAM, ONNX export, CLI screening
 web/        the demo (static, no build step): index.html, app.js, styles.css, model/, vendor/
 data/       manifests and the committed clean split
 results/    metrics JSON, prediction CSVs, figures
@@ -193,18 +286,22 @@ docs/       screenshots, model card, science-fair writeup and the read-aloud scr
 
 - **Not a medical device.** No regulatory clearance, no clinical validation, never used on a
   real patient. A high score means "worth a clinician's look", never a diagnosis.
-- **One dataset, one country.** Four hospitals in China. Performance on Egyptian patients,
-  different cameras or different populations is unknown.
+- **One dataset, one population.** 13,673 images from 9,598 patients in a single cohort,
+  DDR. Performance on Egyptian patients, different cameras or different populations is
+  unknown.
 - **Thresholds do not travel.** Measured directly: the same threshold that gives 0.90
   sensitivity on DDR gives 0.39 specificity on IDRiD. Any real deployment needs
   recalibration on a sample from the target camera.
 - **Mild and severe grades are weak** (sensitivity 0.07 and 0.39). The referral decision is
   much better than the five-grade decision, which is why the tool is framed as triage.
+- **Capture source still moves the result.** Sensitivity at the shipped threshold is 0.95 on
+  one source group and 0.62 on the other (table above).
 - **Image quality matters.** One of the false positives in `docs/gradcam.png` is a dark image
   with a bright artefact; the model locked onto the artefact. No quality gate is implemented.
 - **No patient IDs in DDR**, so patient-level leakage cannot be proven absent, only bounded
   by the source-and-grade stratification described above.
 - **Only DR.** No macular oedema grading, no glaucoma, no other pathology.
+- **English only.** The demo interface has no Arabic yet.
 
 ## What I would do next
 
@@ -216,17 +313,29 @@ docs/       screenshots, model card, science-fair writeup and the read-aloud scr
    "I cannot read this" rather than guessing.
 5. Distillation or a smaller backbone to see how far the size can drop without losing AUC,
    and a proper static-quantisation pass with a real calibration set.
+6. An Arabic interface for the demo, for the audience this is meant to serve.
 
 ## Credit and licence
 
 Dataset: **OIA-DDR**, Li, Gao, Wang, Guo, Liu and Kang, *Diagnostic assessment of deep
 learning algorithms for diabetic retinopathy screening*, Information Sciences 501 (2019)
-511–522. Images and labels are licensed CC BY-NC-SA 4.0: non-commercial use, attribution,
+511-522, [doi:10.1016/j.ins.2019.06.011](https://doi.org/10.1016/j.ins.2019.06.011).
+Images and labels are licensed CC BY-NC-SA 4.0: non-commercial use, attribution,
 share-alike. The only dataset images in this repository are the four demonstration
 photographs in `web/samples/`, included under that licence with the credit above; everything
 else is code, metrics and figures.
 
-External set: **IDRiD**, Porwal, Pachade and Kokare, CC BY 4.0.
+External set: **IDRiD**, Porwal, Pachade and Kokare, *Indian Diabetic Retinopathy Image
+Dataset*, Data 3(3):25 (2018), [mdpi.com/2306-5729/3/3/25](https://www.mdpi.com/2306-5729/3/3/25),
+CC BY 4.0.
+
+Background references: [WHO blindness and vision impairment fact sheet](https://www.who.int/news-room/fact-sheets/detail/blindness-and-visual-impairment);
+Gulshan et al., *Development and validation of a deep learning algorithm for detection of
+diabetic retinopathy in retinal fundus photographs*, JAMA 316(22):2402-2410 (2016),
+[PubMed 27898976](https://pubmed.ncbi.nlm.nih.gov/27898976); Abràmoff et al., *Pivotal trial
+of an autonomous AI-based diagnostic system for detection of diabetic retinopathy in primary
+care offices*, npj Digital Medicine 1:39 (2018),
+[nature.com/articles/s41746-018-0040-6](https://www.nature.com/articles/s41746-018-0040-6).
 
 Code in this repository: MIT (see `LICENSE`). The trained weights inherit the non-commercial
 terms of the DDR data they were fitted on.

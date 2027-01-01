@@ -1,0 +1,51 @@
+{
+  "model": "finetuned_clean",
+  "n": 1878,
+  "referable_rate": 0.4494,
+  "auc": 0.9204,
+  "overall": {
+    "threshold": 0.295,
+    "tp": 755,
+    "tn": 794,
+    "fp": 240,
+    "fn": 89,
+    "sensitivity": 0.8945,
+    "specificity": 0.7679,
+    "accuracy": 0.8248,
+    "referred_fraction": 0.5298
+  },
+  "by_source": {
+    "A": {
+      "n": 1066,
+      "referable_rate": 0.652,
+      "auc": 0.8993,
+      "at_threshold": {
+        "threshold": 0.295,
+        "tp": 662,
+        "tn": 211,
+        "fp": 160,
+        "fn": 33,
+        "sensitivity": 0.9525,
+        "specificity": 0.5687,
+        "accuracy": 0.8189,
+        "referred_fraction": 0.7711
+      }
+    },
+    "B": {
+      "n": 812,
+      "referable_rate": 0.1835,
+      "auc": 0.8598,
+      "at_threshold": {
+        "threshold": 0.295,
+        "tp": 93,
+        "tn": 583,
+        "fp": 80,
+        "fn": 56,
+        "sensitivity": 0.6242,
+        "specificity": 0.8793,
+        "accuracy": 0.8325,
+        "referred_fraction": 0.2131
+      }
+    }
+  }
+}

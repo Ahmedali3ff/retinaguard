@@ -60,6 +60,8 @@ def pick_threshold(probs_ref, y_ref, target_sens=0.90):
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt", default="/tmp/rgfinetune/state.pt")
+    ap.add_argument("--prefix", default="finetuned_clean",
+                    help="prefix for results/<prefix>_metrics.json and predictions")
     args = ap.parse_args()
     RES.mkdir(parents=True, exist_ok=True)
     ART.mkdir(parents=True, exist_ok=True)
@@ -91,7 +93,7 @@ def main() -> None:
           f"acc={trep_tuned['referral']['accuracy']:.4f}", flush=True)
 
     probs = M.softmax(tlog / T)
-    with open(RES / "finetuned_test_predictions.csv", "w", newline="") as fh:
+    with open(RES / f"{args.prefix}_test_predictions.csv", "w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["image", "grade", "pred_grade", "p_no_dr", "p_mild", "p_moderate", "p_severe",
                     "p_proliferative", "p_referable"])
@@ -105,11 +107,11 @@ def main() -> None:
                    "referral_threshold": thresh, "history": st["history"]},
         "valid": vrep, "test": trep,
     }
-    with open(RES / "finetuned_metrics.json", "w") as fh:
+    with open(RES / f"{args.prefix}_metrics.json", "w") as fh:
         json.dump(out, fh, indent=2)
     torch.save({"model": st["model"], "temperature": T, "threshold": thresh, "epoch": st["epoch"]},
-               ART / "retinaguard_finetuned.pt")
-    print("wrote results/finetuned_metrics.json and artifacts/retinaguard_finetuned.pt")
+               ART / f"retinaguard_{args.prefix}.pt")
+    print(f"wrote results/{args.prefix}_metrics.json and artifacts/retinaguard_{args.prefix}.pt")
 
 
 if __name__ == "__main__":

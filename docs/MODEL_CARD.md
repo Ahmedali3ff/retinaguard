@@ -2,7 +2,8 @@
 
 ## Model details
 
-- **Architecture**: MobileNetV3-Small (1.5 M parameters), ImageNet-initialised, fine-tuned
+- **Architecture**: MobileNetV3-Small backbone, 0.92 M parameters in the exported graph,
+  ImageNet-initialised, fine-tuned
   end to end, single linear layer on the 576-d globally pooled feature vector.
 - **Input**: RGB retinal fundus photograph. The image is cropped to the illuminated disc,
   resized to 246 px and centre-cropped to 224 × 224, then normalised with ImageNet statistics.
@@ -27,8 +28,8 @@ prospectively on real patients.
 
 ## Training data
 
-DDR (OIA-DDR): 13,673 labelled fundus images from 9,598 patients, four hospitals in China,
-licensed CC BY-NC-SA 4.0. 1,151 images labelled grade 5 ("cannot grade") were excluded,
+DDR (OIA-DDR): 13,673 labelled fundus images from 9,598 patients, graded into six classes by
+seven graders (Li et al., Information Sciences 2019), licensed CC BY-NC-SA 4.0. 1,151 images labelled grade 5 ("cannot grade") were excluded,
 leaving 12,522. The project uses its own split, stratified on capture-source group and grade
 (seed 42, 70/15/15), committed as `data/ddr_split_clean.csv`: 8,765 train, 1,879 validation,
 1,878 test, 44.9% referable in each.
@@ -57,6 +58,10 @@ cross-camera calibration failure directly.
 
 Per-grade sensitivity on the test set: No DR 0.77, Mild 0.07, Moderate 0.62, Severe 0.39,
 Proliferative 0.72.
+
+Split by capture source on the test set (`results/finetuned_clean_by_source.json`): AUC 0.899
+and sensitivity 0.953 at the shipped threshold on the ID-style group (n = 1,066), AUC 0.860 and
+sensitivity 0.624 on the timestamp group (n = 812). The averaged 0.895 hides that gap.
 
 ## Known limitations and failure modes
 

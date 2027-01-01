@@ -39,9 +39,9 @@ test set, 0.954 on the remaining 413) but the operating point does not: specific
 problem, not a guess, and it is the strongest argument for per-device recalibration before
 any real use.
 
-**Cost.** 3.73 MB model, 1.5 M parameters, 1.5 ms per image on one CPU thread natively,
-30–75 ms end to end in a headless browser. Training took about 140 seconds per epoch on a
-single CPU core. Int8 quantisation was attempted and rejected because it reduced test AUC
+**Cost.** 3.73 MB model, 0.92 M parameters, 1.5 to 2 ms of model time per image on one CPU
+thread natively, 30–75 ms end to end in a headless browser. Training took about 108 seconds
+per epoch on a single CPU core, five epochs. Int8 quantisation was attempted and rejected because it reduced test AUC
 from 0.920 to 0.611.
 
 **Limitations.** Not a medical device, no regulatory clearance, never tested on a real
