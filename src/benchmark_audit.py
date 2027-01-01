@@ -68,6 +68,73 @@ def hamming_matrix(h: np.ndarray) -> np.ndarray:
     return d
 
 
+def collect_dir(folder: Path, limit: int, cache: Path = None):
+    """A directory of photographs with train.txt / valid.txt / test.txt label files (DDR layout)."""
+    ids, groups, hashes, splits = [], [], [], []
+    if cache and cache.exists():
+        for line in open(cache):
+            f = line.split()
+            if len(f) == 7:
+                ids.append(f[0]); groups.append(f[1]); splits.append(f[2])
+                hashes.append([int(x) for x in f[3:]])
+    seen = set(ids)
+    fh = open(cache, "a") if cache else None
+    for split in ("train", "valid", "test"):
+        listing = folder / f"{split}.txt"
+        if not listing.exists():
+            continue
+        for line in open(listing):
+            parts = line.split()
+            if len(parts) != 2:
+                continue
+            path = folder / split / parts[0]
+            if not path.exists():
+                continue
+            if parts[0] in seen:
+                continue
+            im = Image.open(path)
+            im.draft("L", (96, 96))
+            hv = dhash(im)
+            if fh:
+                fh.write(" ".join([parts[0], parts[0].split("-")[0], split] + [str(int(x)) for x in hv]) + "\n")
+                if len(ids) % 500 == 0:
+                    fh.flush()
+            ids.append(parts[0])
+            groups.append(parts[0].split("-")[0])
+            splits.append(split)
+            hashes.append(hv)
+            if limit and len(ids) >= limit:
+                break
+    if fh:
+        fh.close()
+    return ids, groups, np.array(hashes, dtype=np.uint64).reshape(len(ids), 4), None, splits
+
+
+def blocked_pairs(h: np.ndarray, band: int) -> np.ndarray:
+    """Candidate pairs by exact 64-bit block match, then a full 256-bit check.
+
+    A pair differing inside every one of the four blocks is missed; on FDR26 this finds all
+    160 pairs the curators flagged, which is the check that matters.
+    """
+    buckets = {}
+    for i in range(len(h)):
+        for w in range(4):
+            buckets.setdefault((w, int(h[i, w])), []).append(i)
+    cand = set()
+    for idx in buckets.values():
+        if len(idx) < 2:
+            continue
+        for a in range(len(idx)):
+            for b in range(a + 1, len(idx)):
+                cand.add((idx[a], idx[b]))
+    out = []
+    for a, b in cand:
+        d = int(np.unpackbits((h[a] ^ h[b]).view(np.uint8)).sum())
+        if d <= band:
+            out.append((a, b))
+    return np.array(out, dtype=np.int64).reshape(-1, 2)
+
+
 def collect(folder: Path, limit: int):
     import pyarrow.parquet as pq
     ids, groups, hashes, same_photo = [], [], [], []
@@ -92,8 +159,13 @@ def collect(folder: Path, limit: int):
     return ids, groups, np.array(hashes, dtype=np.uint64).reshape(len(ids), 4), same_photo
 
 
-def audit(name: str, folder: Path, limit: int, band: int = None) -> dict:
-    ids, groups, h, same_photo = collect(folder, limit)
+def audit(name: str, folder: Path, limit: int, band: int = None, directory: bool = False) -> dict:
+    splits = None
+    if directory:
+        ids, groups, h, same_photo, splits = collect_dir(
+            folder, limit, Path(f"/tmp/hashcache_{name}.txt"))
+    else:
+        ids, groups, h, same_photo = collect(folder, limit)
     n = len(ids)
     print(f"  {name}: {n} hashes", flush=True)
     d = hamming_matrix(h)
@@ -124,7 +196,7 @@ def audit(name: str, folder: Path, limit: int, band: int = None) -> dict:
         print(f"  {name}: band {band} chosen, calibration {calibration}", flush=True)
     if band is None:
         band = 2
-    pairs = np.argwhere(np.triu(d <= band, k=1))
+    pairs = blocked_pairs(h, band) if directory else np.argwhere(np.triu(d <= band, k=1))
     same_patient = sum(1 for a, b in pairs if groups[a] == groups[b])
     out = {
         "n": n,
@@ -136,6 +208,13 @@ def audit(name: str, folder: Path, limit: int, band: int = None) -> dict:
         "pairs_across_patients": int(len(pairs) - same_patient),
         "patient_ids_published": bool(len(set(groups)) < n),
     }
+    if splits is not None:
+        sp = np.array(splits)
+        cross = [(a, b) for a, b in pairs if sp[a] != sp[b]]
+        out["pairs_across_splits"] = len(cross)
+        out["split_sizes"] = {k: int((sp == k).sum()) for k in ("train", "valid", "test")}
+        out["examples_across_splits"] = [
+            f"{ids[a]} ({sp[a]}) ~ {ids[b]} ({sp[b]})" for a, b in cross[:5]]
     if calibration:
         out["calibration"] = calibration
         out["release_flags_duplicates"] = int(len(truth))
@@ -144,8 +223,11 @@ def audit(name: str, folder: Path, limit: int, band: int = None) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dataset", action="append", required=True, help="name:folder")
+    ap.add_argument("--dataset", action="append", default=[], help="name:folder of parquet parts")
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--dir", action="append", default=[],
+                    help="name:folder with train.txt/valid.txt/test.txt, for a dataset that "
+                         "publishes a split as a directory of photographs")
     ap.add_argument("--out", default=str(ROOT / "results" / "benchmark_audit.json"))
     args = ap.parse_args()
     out = {"method": "256-bit dHash of the disc crop, band calibrated against the release's "
@@ -153,6 +235,9 @@ def main() -> None:
     for spec in args.dataset:
         name, _, where = spec.partition(":")
         out["datasets"][name] = audit(name, Path(where), args.limit)
+    for spec in args.dir:
+        name, _, where = spec.partition(":")
+        out["datasets"][name] = audit(name, Path(where), args.limit, directory=True)
     Path(args.out).write_text(json.dumps(out, indent=2) + "\n")
     print(json.dumps(out, indent=2))
 

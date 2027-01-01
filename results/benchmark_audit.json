@@ -1,5 +1,5 @@
 {
-  "method": "256-bit dHash of the disc crop, band calibrated against the release's own duplicate flags where it publishes them",
+  "method": "256-bit dHash of the disc crop, band calibrated against the release's own duplicate flags where it publishes them (FDR26), strict band otherwise",
   "datasets": {
     "fdr26": {
       "n": 2999,
@@ -51,6 +51,29 @@
       "pairs_same_patient": 0,
       "pairs_across_patients": 77,
       "patient_ids_published": false
+    },
+    "ddr": {
+      "n": 13673,
+      "band": 2,
+      "pairs": 443,
+      "share_of_images_with_a_near_duplicate": 0.031,
+      "pairs_same_patient": 304,
+      "pairs_across_patients": 139,
+      "patient_ids_published": true,
+      "pairs_across_splits": 178,
+      "split_sizes": {
+        "train": 6835,
+        "valid": 2733,
+        "test": 4105
+      },
+      "examples_across_splits": [
+        "007-4193-200.jpg (train) ~ 007-5807-300.jpg (valid)",
+        "007-2804-100.jpg (train) ~ 007-5786-300.jpg (valid)",
+        "007-4264-200.jpg (train) ~ 007-5794-300.jpg (valid)",
+        "20170413085749781.jpg (valid) ~ 20170414102854581.jpg (test)",
+        "20170221162252402.jpg (train) ~ 20170329094456105.jpg (valid)"
+      ],
+      "band_note": "DDR publishes no duplicate flags, so the band is the strict 2 bits rather than a calibrated one; 443 pairs and 178 cross-split pairs are lower bounds"
     }
   }
 }

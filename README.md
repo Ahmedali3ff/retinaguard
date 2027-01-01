@@ -194,10 +194,18 @@ flags, the band is set to the widest Hamming distance that still holds 90% preci
 the curators' 160 flagged pairs. At 8 bits it finds 173 pairs, catches all 160 the curators
 flagged, and is 92.5% precise.
 
-| dataset | images | band | pairs | images with a near duplicate | same patient | across patients |
-|---|---|---|---|---|---|---|
-| FDR26 | 2,999 | 8 (calibrated) | 173 | 11.1% | 81 | 92 |
-| Paraguay | 1,437 | 2 (uncalibrated, lower bound) | 77 | 9.5% | — | — |
+| dataset | images | band | pairs | images with a near duplicate | same patient | across patients | across the published split |
+|---|---|---|---|---|---|---|---|
+| DDR | 13,673 | 2 (strict) | 443 | 3.1% | 304 | 139 | **178** |
+| FDR26 | 2,999 | 8 (calibrated) | 173 | 11.1% | 81 | 92 | — |
+| Paraguay | 1,437 | 2 (strict) | 77 | 9.5% | — | — | — |
+
+DDR's row is the one that matters for anyone quoting its benchmark numbers. Its published
+train / valid / test split contains **178 near-duplicate pairs that straddle the boundary**,
+so the same photograph, or the same eye a moment later, appears on both sides of the split.
+The band there is the strict 2 bits because DDR publishes no duplicate flags to calibrate
+against, so 178 is a lower bound; examples are in the results file, and they are ordinary
+DDR filenames, not curated near-misses.
 
 Two results worth having. On FDR26, 92 pairs the curators did not flag as the same
 photograph link images carrying **different patient identifiers**, which is either a
@@ -207,13 +215,13 @@ patient-level split cannot see it. On Paraguay, which publishes no patient numbe
 leakage risk behind the image-level-split caveat in the recalibration section, and it is the
 reason the 0.960 AUC there is reported as possibly optimistic rather than as a result.
 
-The band on Paraguay is the strictest value rather than a calibrated one, because the
-dataset publishes no duplicate flags to calibrate against, so 9.5% is a floor.
+The band on Paraguay and DDR is the strictest value rather than a calibrated one, because
+neither publishes duplicate flags to calibrate against, so both counts are floors.
 
-This audit is partial and says so. DDR's own duplicates need its image archive, which is
-not on this machine; IDRiD is 81 + 103 images and carries no split worth auditing; APTOS,
-EyePACS and Messidor-2 are behind accounts or requests. The script takes any folder of
-parquet parts, so adding a dataset is one flag, not a rewrite.
+This audit covers the three datasets whose images are reachable: DDR, FDR26 and Paraguay.
+IDRiD is 81 + 103 images and carries no split worth auditing; APTOS, EyePACS and Messidor-2
+are behind accounts or requests. The script takes either a folder of parquet parts or a
+directory laid out the way DDR ships, so adding a dataset is one flag, not a rewrite.
 
 **How many local photographs does a clinic need?** (`src/calibration_kit.py`, `results/calibration_kit.json`)
 
