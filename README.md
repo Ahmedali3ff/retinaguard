@@ -261,6 +261,33 @@ threshold rule, and a positive result that means something different on each cam
 Messidor-2 is not in the table. It is released on request to ADCIS, so using it would mean
 accepting its terms, which is not mine to accept.
 
+**Reader study: built, not run** (`src/reader_study.py`)
+
+Every number above is the model's. None of it says whether the tool helps a person. That
+needs readers, and this project has none, so what exists is the package and the analysis,
+ready for the day it does.
+
+Three arms over the same 120 cases, stratified on cohort and on referable so no arm gets an
+easier set:
+
+| arm | what the reader sees |
+|---|---|
+| `no_ai` | the photograph and the patient's age |
+| `score` | the photograph, the referable score and the grade |
+| `full` | the photograph, the score, the grade, the heat map and the quality flag |
+
+`python src/reader_study.py build` writes the manifest and one blank sheet per arm;
+`analyse` turns the completed sheets into accuracy, sensitivity and specificity with
+bootstrap intervals, Cohen's kappa against the published grade, median reading time, the
+paired delta against the no-AI arm, and the **over-reliance rate**: how often a reader
+followed the model on a case the model got wrong.
+
+Two limits stated up front. The reference is the published grade, which is a proxy for an
+ophthalmologist and not a substitute; a real study wants a clinician reading the set first.
+And the analysis has been run only on synthetic sheets, to prove the arithmetic, never on
+people. `results/reader_study.json` is deliberately absent until there are readers, so no
+one mistakes a template for a result.
+
 **The ungradable class, learned instead of guessed** (`src/third_class.py`, `results/third_class.json`)
 
 DDR ships 1,151 photographs its own graders marked "cannot grade". The shipped model never
